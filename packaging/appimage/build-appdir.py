@@ -39,6 +39,7 @@ def copy(source, dest):
 copy(repo / 'overlay', usr / 'share/juhradial')
 copy(repo / 'assets', usr / 'share/juhradial/assets')
 copy(repo / 'settings-qt', usr / 'share/juhradial/settings-qt')
+copy(repo / 'settings-qt/assets/wheels', usr / 'share/juhradial/assets/wheels')
 copy(a.python_packages, usr / 'lib/python3.13/site-packages')
 copy(a.runtime / 'lib/python3.13', usr / 'lib/python3.13')
 # Prefer the tested app's versions where the runtime has overlapping modules.

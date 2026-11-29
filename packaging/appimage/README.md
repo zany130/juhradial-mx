@@ -75,3 +75,17 @@ overlay still uses XWayland on KDE; packaging does not change that design.
 
 XDG configuration-path fixes are also present independently on the Flatpak
 branch; they are shared application fixes, not a dependency between branches.
+
+## Recovery validation (2026-11-28)
+
+Recovered independently on upstream `b6fb174` (0.4.5-beta.7). The native daemon
+was built from this branch; the assembler copied application sources from this
+branch and used only third-party Python packages from the prepared dependency
+sysroot. No Flatpak launcher or Flatpak application payload was reused.
+
+Assembly resolved 446 ELF files. AppImage packaging succeeded; the actual
+AppImage imported Python/Qt and reported no Flatpak environment. All 14 QML
+smoke targets instantiated (the harness still emits image/teardown warnings).
+The daemon reported version 0.4.5-beta.7. This recovered build has not had a new
+live mouse, autostart, or cross-computer Flow test. It was not installed and the
+running Flatpak was not interrupted.
