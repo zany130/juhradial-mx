@@ -18,8 +18,7 @@ brew install zany130/juhradial-dev/juhradial-mx
 brew test zany130/juhradial-dev/juhradial-mx
 ```
 
-Until the branch is published, use the existing local `homebrew` worktree instead
-of the clone command. The registered tap is a separate clone: after committing
+The registered tap is a separate clone: after committing
 local changes, update it with `git -C "$(brew --repo zany130/juhradial-dev)" pull
 --ff-only`. Do not change branches in an in-use tap. A future standalone
 `homebrew-juhradial` repository should carry these formulae and support files;
@@ -178,6 +177,8 @@ compare Qt's Wayland and xcb backends; do not export a global `LD_LIBRARY_PATH`
 or borrow another installation's Qt plugin directory. For duplicate services,
 inspect `brew services list`, `systemctl --user cat juhradialmx-daemon.service`
 and the session D-Bus owners before changing anything.
+
+See [validation results and limitations](VALIDATION.md) for the executed checks.
 
 ## Contribution and maintenance
 
