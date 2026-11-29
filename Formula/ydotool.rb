@@ -9,7 +9,7 @@ class Ydotool < Formula
   depends_on :linux
 
   def install
-    system "cmake", "-S", ".", "-B", "build", "-DBUILD_DOCS=OFF", "-DSYSTEMD_USER_SERVICE=OFF", *std_cmake_args
+    system "cmake", "-S", ".", "-B", "build", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DBUILD_DOCS=OFF", "-DSYSTEMD_USER_SERVICE=OFF", *std_cmake_args
     system "cmake", "--build", "build"
     system "cmake", "--install", "build"
   end
