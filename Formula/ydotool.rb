@@ -6,10 +6,13 @@ class Ydotool < Formula
   license "AGPL-3.0-only"
 
   depends_on "cmake" => :build
+  depends_on "pkgconf" => :build
+  depends_on "scdoc" => :build
   depends_on :linux
 
   def install
-    system "cmake", "-S", ".", "-B", "build", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DBUILD_DOCS=OFF", "-DSYSTEMD_USER_SERVICE=OFF", *std_cmake_args
+    inreplace "CMakeLists.txt", "add_subdirectory(Daemon)", "" # Application owns the helper lifecycle.
+    system "cmake", "-S", ".", "-B", "build", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", *std_cmake_args
     system "cmake", "--build", "build"
     system "cmake", "--install", "build"
   end
