@@ -38,7 +38,7 @@ B.Popup {
 
     onAboutToShow: {
         _q = ""; search.text = ""
-        if (_apps.length === 0) _apps = Backend.listApplications()
+        _apps = Backend.listApplications()
         list.currentIndex = 0
         search.forceActiveFocus()
     }

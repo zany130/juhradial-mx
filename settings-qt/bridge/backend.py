@@ -874,7 +874,7 @@ DEFAULT_CONFIG = {
     "thumbwheel": {"mode": "off", "invert": False, "speed": 1},
     "buttons": {k: d for (k, _l, d) in BUTTON_SLOTS},
     # Start at Login defaults on (the installer writes the autostart entry).
-    "app": {"start_at_login": not bool(os.environ.get("FLATPAK_ID")), "show_tray_icon": True, "suggest_profiles": True,
+    "app": {"start_at_login": not bool(os.environ.get("FLATPAK_ID") or os.environ.get("JUHRADIAL_APPIMAGE")), "show_tray_icon": True, "suggest_profiles": True,
             "check_updates": True},
     # wheel "" is the overlay no-op (falsy in _config_wheel_key), so a merged
     # default never overrides the theme-derived wheel for existing users.
@@ -4963,6 +4963,15 @@ class Backend(QObject):
         """Installed applications as the desktop menu lists them (Gio), without
         hidden entries and without Terminal=true ones, which open no window
         when launched from a slice. Sorted by name."""
+        if os.environ.get("FLATPAK_ID"):
+            from bridge.host_applications import applications
+            try:
+                self._host_apps = applications()
+                return self._host_apps
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                print(f"Host application discovery failed: {error}", file=sys.stderr)
+                self.toast.emit(_("Cannot read host applications. This Flatpak needs host-command access."))
+                return []
         try:
             from gi.repository import Gio
         except Exception:
@@ -4999,6 +5008,19 @@ class Backend(QObject):
         """Copy or render an application's icon into ~/.config/juhradial/icons/
         (the cache the GTK picker uses, which the overlay draws from) and
         return the absolute path, or "" when the icon cannot be resolved."""
+        if os.environ.get("FLATPAK_ID"):
+            app = next((a for a in getattr(self, "_host_apps", [])
+                        if a["id"] == app_id), None)
+            if app:
+                icon = QIcon.fromTheme(app["icon"])
+                if not icon.isNull():
+                    dest_dir = CONFIG_DIR / "icons"
+                    dest_dir.mkdir(parents=True, exist_ok=True)
+                    safe_id = "".join(c if c.isalnum() or c in "-_." else "_" for c in app_id)
+                    dest = dest_dir / (safe_id + ".png")
+                    if icon.pixmap(QSize(64, 64)).save(str(dest), "PNG"):
+                        return str(dest)
+            return ""
         try:
             from gi.repository import Gio
             app = _desktop_app_info().new(app_id) if app_id else None
@@ -5108,6 +5130,10 @@ class Backend(QObject):
 
     @staticmethod
     def _installed_launcher():
+        if os.environ.get("JUHRADIAL_APPIMAGE"):
+            # Never persist a temporary /tmp/.mount_* path in an autostart entry.
+            image = os.environ.get("APPIMAGE")
+            return image if image and os.path.isfile(image) else None
         for c in (shutil.which("juhradial-mx"), "/usr/local/bin/juhradial-mx",
                   "/usr/bin/juhradial-mx", str(pathlib.Path.home() / ".local/bin/juhradial-mx")):
             if c and os.path.exists(c):
@@ -5144,7 +5170,7 @@ class Backend(QObject):
         /usr/bin/juhradial-mx, which fails with status=127 on curl installs
         (#32, #129). A valid entry is left alone.
         """
-        if os.environ.get("FLATPAK_ID"):
+        if os.environ.get("FLATPAK_ID") or os.environ.get("JUHRADIAL_APPIMAGE"):
             return
         if not self.get("app.start_at_login", True):
             return
@@ -6127,7 +6153,7 @@ class Backend(QObject):
     @pyqtSlot()
     def restartDaemon(self):
         try:
-            subprocess.Popen((["juhradial-mx", "--restart-daemon"] if os.environ.get("FLATPAK_ID")
+            subprocess.Popen((["juhradial-mx", "--restart-daemon"] if (os.environ.get("FLATPAK_ID") or os.environ.get("JUHRADIAL_APPIMAGE"))
                               else ["systemctl", "--user", "restart", "juhradialmx-daemon.service"]),
                              start_new_session=True)
             self.notify(_("Restarting the background service…"), "info")
@@ -6138,7 +6164,7 @@ class Backend(QObject):
     def restartOverlay(self):
         """Stop the running overlay (by its bus name's owner) and start it
         again through the launcher, which starts whatever is not running."""
-        if os.environ.get("FLATPAK_ID"):
+        if os.environ.get("FLATPAK_ID") or os.environ.get("JUHRADIAL_APPIMAGE"):
             subprocess.Popen(["juhradial-mx", "--restart-overlay"])
             return
         pid = self._overlay_pid()

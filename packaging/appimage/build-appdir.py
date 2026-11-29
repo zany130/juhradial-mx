@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Assemble an unsandboxed diagnostic AppDir from the tested Flatpak payload.
+
+The Flatpak runtime is a build input only. Neither Flatpak nor its runtime is
+needed to run the AppImage. Host glibc and graphics drivers are intentionally
+not bundled. Use appimagetool to turn the resulting directory into an AppImage.
+"""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--runtime', type=Path, required=True, help='KDE Platform files directory')
+parser.add_argument('--payload', type=Path, required=True, help='flatpak-build/files')
+parser.add_argument('--appdir', type=Path, required=True)
+parser.add_argument('--patchelf', required=True)
+a = parser.parse_args()
+repo = Path(__file__).resolve().parents[2]
+out = a.appdir.resolve()
+if out.exists() and not (out / '.juhradial-appdir').exists():
+    raise SystemExit('Refusing to overwrite an unrecognized AppDir')
+out.mkdir(parents=True, exist_ok=True)
+(out / '.juhradial-appdir').touch()
+usr = out / 'usr'
+usr.mkdir(exist_ok=True)
+
+def copy(source, dest):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if source.is_dir():
+        shutil.copytree(source, dest, dirs_exist_ok=True, symlinks=False,
+                        ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'debug', '*.o', '*.a', 'objects-*'))
+    else:
+        shutil.copy2(source, dest, follow_symlinks=True)
+
+copy(a.payload / 'share/juhradial', usr / 'share/juhradial')
+copy(a.payload / 'lib/python3.13/site-packages', usr / 'lib/python3.13/site-packages')
+copy(a.runtime / 'lib/python3.13', usr / 'lib/python3.13')
+# Prefer the tested app's versions where the runtime has overlapping modules.
+copy(a.payload / 'lib/python3.13/site-packages', usr / 'lib/python3.13/site-packages')
+# The wheel includes bindings for Qt modules absent from this runtime and unused
+# by JuhRadial (e.g. QtPdf). Keep only the bindings used by the application.
+pyqt = usr / 'lib/python3.13/site-packages/PyQt6'
+needed = {'QtCore', 'QtDBus', 'QtGui', 'QtNetwork', 'QtQml', 'QtQuick', 'QtSvg', 'QtWidgets', 'sip'}
+for binding in pyqt.glob('*.so'):
+    if binding.name.split('.')[0] not in needed:
+        binding.unlink()
+copy(a.runtime / 'bin/python3.13' , usr / 'bin/python3.13')
+(usr / 'bin/python3').unlink(missing_ok=True)
+(usr / 'bin/python3').symlink_to('python3.13')
+copy(a.payload / 'bin/juhradiald', usr / 'bin/juhradiald')
+# Include current Python changes while preserving the exact previously tested daemon.
+for p in (repo / 'overlay').glob('*.py'):
+    copy(p, usr / 'share/juhradial' / p.name)
+for sub in ('bridge', 'qml'):
+    copy(repo / 'settings-qt' / sub, usr / 'share/juhradial/settings-qt' / sub)
+copy(repo / 'packaging/flatpak-launcher.py', usr / 'share/juhradial/process-launcher.py')
+copy(repo / 'packaging/appimage/AppRun', out / 'AppRun')
+(out / 'AppRun').chmod(0o755)
+for name in ('juhradial-mx', 'juhradial-settings'):
+    p = out / 'launchers' / name
+    p.parent.mkdir(exist_ok=True)
+    p.write_text('#!/bin/sh\nexec "$APPDIR/AppRun" "$@"\n')
+    p.chmod(0o755)
+for module in ('QtQml', 'QtQuick', 'QtCore', 'Qt', 'QML'):
+    copy(a.runtime / 'lib/qml' / module, usr / 'lib/qml' / module)
+for plugin in ('platforms', 'imageformats', 'iconengines', 'platforminputcontexts',
+               'platformthemes', 'egldeviceintegrations', 'xcbglintegrations',
+               'styles', 'tls', 'networkinformation', 'wayland-decoration-client',
+               'wayland-graphics-integration-client', 'wayland-shell-integration'):
+    copy(a.runtime / 'lib/plugins' / plugin, usr / 'lib/plugins' / plugin)
+qt = usr / 'lib/python3.13/site-packages/PyQt6/Qt6'
+qt.mkdir(exist_ok=True)
+for name, target in [('lib', '../../../../x86_64-linux-gnu'),
+                     ('plugins', '../../../../plugins'), ('qml', '../../../../qml')]:
+    p = qt / name
+    if not p.exists() and not p.is_symlink():
+        p.symlink_to(target)
+copy(a.runtime / 'lib/x86_64-linux-gnu/girepository-1.0', usr / 'lib/girepository-1.0')
+(usr / 'lib/python3.13/site-packages/sitecustomize.py').unlink(missing_ok=True)
+(usr / 'lib/python3.13/sitecustomize.py').write_text('''from pathlib import Path
+import ctypes
+import sys
+# Replace Flatpak's /app-specific sitecustomize with process-local GI discovery.
+prefix = Path(sys.prefix)
+repository = ctypes.CDLL(str(prefix / "lib/x86_64-linux-gnu/libgirepository-1.0.so.1"))
+for function, directory in [("g_irepository_prepend_search_path", "lib/girepository-1.0"),
+                            ("g_irepository_prepend_library_path", "lib/x86_64-linux-gnu")]:
+    call = getattr(repository, function)
+    call.argtypes = [ctypes.c_char_p]
+    call.restype = None
+    call(str(prefix / directory).encode())
+''')
+copy(repo / 'assets/juhradial-mx.svg', out / 'juhradial-mx.svg')
+(out / '.DirIcon').unlink(missing_ok=True)
+(out / '.DirIcon').symlink_to('juhradial-mx.svg')
+(out / 'juhradial-mx.desktop').write_text('''[Desktop Entry]
+Type=Application
+Name=JuhRadial MX (AppImage)
+Exec=AppRun
+Icon=juhradial-mx
+Categories=Utility;
+Terminal=false
+''')
+copy(repo / 'LICENSE', usr / 'share/licenses/juhradial-mx/LICENSE')
+license_dest = usr / 'share/licenses/runtime'
+for link in license_dest.rglob('*'):
+    if link.is_symlink():
+        link.unlink()
+shutil.copytree(a.runtime / 'share/licenses', license_dest, dirs_exist_ok=True, symlinks=True)
+for link in license_dest.rglob('*'):
+    if link.is_symlink() and str(link.readlink()).startswith('/usr/share/licenses/'):
+        target = license_dest / str(link.readlink()).removeprefix('/usr/share/licenses/')
+        link.unlink()
+        link.symlink_to(os.path.relpath(target, link.parent))
+
+# Resolve the entire ELF dependency closure, including optional Qt/QML plugins.
+# Keep host glibc, display-driver interfaces and actual graphics drivers outside.
+host = re.compile(r'^(ld-linux|lib(c|m|dl|pthread|rt|resolv|util|fontconfig)\.so|lib(EGL|GL|GLX|GLdispatch|OpenGL|GLESv[12]|gbm|drm.*|vulkan)\.so)')
+search = [a.runtime / 'lib/x86_64-linux-gnu', a.runtime / 'lib', a.payload / 'lib']
+index = {}
+for folder in search:
+    for p in folder.rglob('*'):
+        if p.is_file():
+            index.setdefault(p.name, p)
+libdir = usr / 'lib/x86_64-linux-gnu'
+libdir.mkdir(parents=True, exist_ok=True)
+
+def elf(p):
+    try:
+        with p.open('rb') as stream:
+            header = stream.read(18)
+            return header[:4] == b'\x7fELF' and int.from_bytes(header[16:18], 'little') in (2, 3)
+    except OSError:
+        return False
+
+queue = [p for p in usr.rglob('*') if p.is_file() and not p.is_symlink() and elf(p)]
+seen, external = set(), set()
+while queue:
+    p = queue.pop()
+    if p in seen:
+        continue
+    seen.add(p)
+    dynamic = subprocess.check_output(['readelf', '-d', str(p)], text=True)
+    for name in re.findall(r'\(NEEDED\).*?\[(.*?)\]', dynamic):
+        if host.match(name):
+            external.add(name)
+            continue
+        dest = libdir / name
+        if dest.exists():
+            continue
+        source = index.get(name)
+        if source is None:
+            raise SystemExit('Unresolved dependency: ' + name + ' required by ' + str(p))
+        copy(source, dest)
+        queue.append(dest)
+    # Relative RUNPATH only; never export LD_LIBRARY_PATH to host programs.
+    relative = os.path.relpath(libdir, p.parent)
+    rpath = '$ORIGIN:$ORIGIN/' + relative
+    p.chmod(p.stat().st_mode | 0o200)
+    subprocess.run([a.patchelf, '--set-rpath', rpath, str(p)], check=True,
+                   stdout=subprocess.DEVNULL)
+(usr / 'share/juhradial/appimage-build.txt').write_text(
+    'Source commit: ' + subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
+    + '\nIncludes local AppImage packaging changes.\nHost libraries: ' + ', '.join(sorted(external)) + '\n')
+print('Patched', len(seen), 'ELF files; AppDir:', out)
