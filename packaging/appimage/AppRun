@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+parent_appdir=${APPDIR-}
+APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ "$parent_appdir" != "$APPDIR" ]; then
+    unset APPIMAGE
+fi
+export APPDIR
+export JUHRADIAL_APPIMAGE=1
+# Only our launcher names go on PATH, not the bundled Python or libraries.
+PATH="$APPDIR/launchers:$PATH"
+export PATH
+exec "$APPDIR/usr/bin/python3" "$APPDIR/usr/share/juhradial/process-launcher.py" "$@"

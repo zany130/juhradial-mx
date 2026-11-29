@@ -8,6 +8,7 @@ SPDX-License-Identifier: GPL-3.0
 """
 
 import os
+import sys
 import subprocess
 
 from PyQt6.QtGui import QColor, QPixmap, QPainter
@@ -888,7 +889,7 @@ def _settings_qt_loads(main_py):
     and a window that cannot be built would leave the tray entry doing nothing."""
     check = os.path.join(os.path.dirname(main_py), "bridge", "compat.py")
     try:
-        return subprocess.run(["python3", check], stdout=subprocess.DEVNULL,
+        return subprocess.run([sys.executable, check], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, timeout=20, check=False).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
@@ -906,7 +907,7 @@ def open_settings():
     qt_script = _settings_qt_script()
     if qt_script:
         subprocess.Popen(
-            ["python3", qt_script],
+            [sys.executable, qt_script],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -931,7 +932,7 @@ def open_settings():
             pass  # Settings process may not be running
 
     subprocess.Popen(
-        ["python3", settings_script],
+        [sys.executable, settings_script],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
