@@ -72,3 +72,6 @@ HID++/input/uinput access; an AppImage cannot grant permissions by itself.
 This should print `False`. The AppImage is unsandboxed and can use host commands,
 files, networking and D-Bus services available to your account. The radial
 overlay still uses XWayland on KDE; packaging does not change that design.
+
+XDG configuration-path fixes are also present independently on the Flatpak
+branch; they are shared application fixes, not a dependency between branches.
