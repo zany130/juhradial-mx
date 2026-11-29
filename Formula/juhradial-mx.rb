@@ -65,9 +65,9 @@ class JuhradialMx < Formula
 
   def install
     ENV["CARGO_BUILD_JOBS"] = "4"
-    system "cargo", "build", "--release", "--locked", "--manifest-path", "daemon/Cargo.toml"
+    system "cargo", "install", *std_cargo_args(path: "daemon", root: libexec)
     system "cargo", "test", "--locked", "--manifest-path", "crates/mx-keypad/Cargo.toml"
-    (libexec/"bin").install "daemon/target/release/juhradiald" => "juhradiald-real"
+    mv libexec/"bin/juhradiald", libexec/"bin/juhradiald-real"
 
     venv = virtualenv_create(libexec, "python3.15", system_site_packages: false)
     ENV["SKIP_CYTHON"] = "1" # Zeroconf's supported pure-Python implementation.
@@ -91,7 +91,14 @@ class JuhradialMx < Formula
       s.gsub! '["python3",', "[sys.executable,"
       s.sub! '"python3 " + os.path.join', 'sys.executable + " " + os.path.join'
     end
+    %w[settings_page_settings.py settings_page_flow.py].each do |file|
+      inreplace app/file do |s|
+        s.sub! "import json\n", "import json\nimport sys\n"
+        s.gsub! '["python3",', "[sys.executable,"
+      end
+    end
     # Installing a package must not opt its user into login startup.
+    inreplace app/"settings_config.py", '"start_at_login": True', '"start_at_login": False'
     inreplace app/"settings-qt/bridge/backend.py", '"start_at_login": True', '"start_at_login": False'
 
     common = <<~SH
@@ -105,7 +112,7 @@ class JuhradialMx < Formula
     helper = formula_opt_bin("zany130/juhradial-dev/ydotool")/"ydotoold"
     commands = {
       "juhradial-mx"       => "/bin/bash #{app}/scripts/juhradial-mx.sh",
-      "juhradial-settings" => "#{python} #{app}/settings-qt/main.py",
+      "juhradial-settings" => "/bin/sh #{app}/homebrew/settings.sh #{libexec}/bin/python3.15 #{app}",
       "juhradial-desktop"  => "#{python} #{app}/homebrew/desktop.py #{opt_share}",
       "juhradial-python"   => python,
       "juhradiald"         => "#{python} #{app}/homebrew/daemon-session.py #{libexec}/bin/juhradiald-real #{helper}",
@@ -150,6 +157,8 @@ class JuhradialMx < Formula
   end
 
   test do
+    ENV.delete "DISPLAY"
+    ENV.delete "WAYLAND_DISPLAY"
     assert_match "0.4.5-beta.7", shell_output("#{bin}/juhradiald --version")
     output = shell_output("#{bin}/juhradial-python #{libexec}/share/juhradial/homebrew/check-runtime.py")
     assert_match "PyQt6.QtQml", output
