@@ -10,7 +10,9 @@ def register(share, action):
     directory = data / 'applications'
     for source_name in ('juhradial-mx.desktop', 'org.kde.juhradialmx.settings.desktop'):
         source = share / 'applications' / source_name
-        target = directory / (source.stem + '-homebrew.desktop')
+        # Qt's desktop-file ID must resolve in the host portal's application registry.
+        name = source_name if source_name.startswith('org.kde.') else source.stem + '-homebrew.desktop'
+        target = directory / name
         ours = target.is_symlink() and target.readlink() == source
         if action == 'remove':
             if ours:

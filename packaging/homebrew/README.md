@@ -51,7 +51,9 @@ juhradial-desktop install
 
 This opt-in command links clearly named Homebrew desktop entries into
 `$XDG_DATA_HOME/applications` (default `~/.local/share/applications`). It refuses
-to overwrite unrelated files and uses stable `opt` paths for upgrades. Icons use
+to overwrite unrelated files and uses stable `opt` paths for upgrades. The
+settings entry keeps its canonical desktop-file ID so KDE portals can identify
+the application; a pre-existing user entry of that name must be reviewed first. Icons use
 absolute Homebrew paths, so no global icon cache update is necessary. If Plasma
 does not notice the new entries immediately, refresh its application cache or
 log in again. Remove registration before uninstalling:
@@ -144,6 +146,8 @@ or silently ignored optional npm build is introduced.
 ## Upgrades, removal and troubleshooting
 
 ```sh
+# For this local development tap, pull the source checkout first.
+# git -C /path/to/juhradial-homebrew pull --ff-only
 brew update
 brew upgrade zany130/juhradial-dev/juhradial-mx
 brew services restart zany130/juhradial-dev/juhradial-mx
