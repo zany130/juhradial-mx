@@ -10,9 +10,9 @@ class Gtk4LayerShell < Formula
   depends_on "pkgconf" => :build
   depends_on "gobject-introspection"
   depends_on "gtk4"
+  depends_on :linux
   depends_on "wayland"
   depends_on "wayland-protocols"
-  depends_on :linux
 
   def install
     system "meson", "setup", "build", "-Ddocs=false", "-Dexamples=false", "-Dvapi=false", *std_meson_args

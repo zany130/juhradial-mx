@@ -7,6 +7,7 @@ class JuhradialMx < Formula
   version "0.4.5-beta.7"
   sha256 "a47dbc058734ffb1095de7a149d84604481ba4f317156f1cb5f48770cf7c7741"
   license "GPL-3.0-or-later"
+  revision 1
 
   depends_on "rust" => :build
   depends_on "certifi"
@@ -16,6 +17,7 @@ class JuhradialMx < Formula
   depends_on "libadwaita"
   depends_on "libnotify"
   depends_on "libx11"
+  depends_on :linux
   depends_on "pulseaudio"
   depends_on "py3cairo"
   depends_on "pygobject3"
@@ -30,7 +32,6 @@ class JuhradialMx < Formula
   depends_on "zany130/juhradial-dev/gtk4-layer-shell"
   depends_on "zany130/juhradial-dev/playerctl"
   depends_on "zany130/juhradial-dev/ydotool"
-  depends_on :linux
 
   resource "charset-normalizer" do
     url "https://files.pythonhosted.org/packages/c2/c3/cae6d3bdefd96a941ffc247c714ac4babc488a69012e11c058f6c17c6c47/charset_normalizer-3.5.3.tar.gz"
@@ -87,7 +88,7 @@ class JuhradialMx < Formula
     # Internal UI launches need the formula's interpreter, not the host Python.
     inreplace app/"overlay_actions.py" do |s|
       s.sub! "import os\n", "import os\nimport sys\n"
-      s.gsub! '["python3",', '[sys.executable,'
+      s.gsub! '["python3",', "[sys.executable,"
       s.sub! '"python3 " + os.path.join', 'sys.executable + " " + os.path.join'
     end
     # Installing a package must not opt its user into login startup.
@@ -100,21 +101,30 @@ class JuhradialMx < Formula
       export GI_TYPELIB_PATH="#{HOMEBREW_PREFIX}/lib/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
       export YDOTOOL_SOCKET="${YDOTOOL_SOCKET:-${XDG_RUNTIME_DIR}/juhradial-ydotool.sock}"
     SH
+    python = "#{libexec}/bin/python3.15 -s"
+    helper = formula_opt_bin("zany130/juhradial-dev/ydotool")/"ydotoold"
     commands = {
-      "juhradial-mx" => "exec /bin/bash #{app}/scripts/juhradial-mx.sh \"$@\"",
-      "juhradial-settings" => "exec #{libexec}/bin/python3.15 -s #{app}/settings-qt/main.py \"$@\"",
-      "juhradial-python" => "exec #{libexec}/bin/python3.15 -s \"$@\"",
-      "juhradiald" => "exec #{libexec}/bin/python3.15 -s #{app}/homebrew/daemon-session.py #{libexec}/bin/juhradiald-real #{Formula["zany130/juhradial-dev/ydotool"].opt_bin}/ydotoold \"$@\"",
+      "juhradial-mx"       => "/bin/bash #{app}/scripts/juhradial-mx.sh",
+      "juhradial-settings" => "#{python} #{app}/settings-qt/main.py",
+      "juhradial-desktop"  => "#{python} #{app}/homebrew/desktop.py #{opt_share}",
+      "juhradial-python"   => python,
+      "juhradiald"         => "#{python} #{app}/homebrew/daemon-session.py #{libexec}/bin/juhradiald-real #{helper}",
     }
     commands.each do |name, command|
-      (bin/name).write "#!/bin/sh\n#{common}#{command}\n"
+      (bin/name).write "#!/bin/sh\n#{common}exec #{command} \"$@\"\n"
       chmod 0755, bin/name
     end
 
     (share/"applications").install "packaging/juhradial-mx.desktop", "packaging/org.kde.juhradialmx.settings.desktop"
     inreplace share/"applications/juhradial-mx.desktop", "Exec=juhradial-mx", "Exec=#{opt_bin}/juhradial-mx"
-    inreplace share/"applications/org.kde.juhradialmx.settings.desktop", "Exec=juhradial-settings", "Exec=#{opt_bin}/juhradial-settings"
-    (share/"icons/hicolor/scalable/apps").install app/"assets/juhradial-mx.svg"
+    inreplace share/"applications/org.kde.juhradialmx.settings.desktop", "Exec=juhradial-settings",
+"Exec=#{opt_bin}/juhradial-settings"
+    (share/"icons/hicolor/scalable/apps").mkpath
+    cp app/"assets/juhradial-mx.svg", share/"icons/hicolor/scalable/apps"
+    (share/"applications").glob("*.desktop").each do |desktop|
+      inreplace desktop, "Icon=juhradial-mx", "Icon=#{opt_share}/icons/hicolor/scalable/apps/juhradial-mx.svg"
+      inreplace desktop, "Name=JuhRadial MX", "Name=JuhRadial MX (Homebrew)"
+    end
     (share/"metainfo").install "packaging/org.juhlabs.JuhRadialMX.metainfo.xml"
     # Reference-only host rules. brew install must never copy these into /etc.
     (pkgshare/"udev").install "packaging/udev/70-juhradialmx-uaccess.rules", "packaging/udev/60-ydotool-uinput.rules"
