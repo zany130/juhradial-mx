@@ -78,7 +78,8 @@ class JuhradialMx < Formula
     app.install "settings-qt"
     cp_r app/"settings-qt/assets/wheels", app/"assets/wheels"
     (app/"scripts").install "scripts/juhradial-mx.sh"
-    (app/"homebrew").install (tap.path/"packaging/homebrew").children
+    (app/"homebrew").mkpath
+    cp_r (tap.path/"packaging/homebrew").children, app/"homebrew"
 
     # Keep upstream launcher resolution/CLI/D-Bus guards; adapt only installed paths.
     inreplace app/"scripts/juhradial-mx.sh" do |s|
@@ -103,9 +104,8 @@ class JuhradialMx < Formula
 
     common = <<~SH
       export PYTHONNOUSERSITE=1
-      unset PYTHONHOME PYTHONPATH QT_PLUGIN_PATH QML2_IMPORT_PATH
+      unset PYTHONHOME PYTHONPATH QT_PLUGIN_PATH QML2_IMPORT_PATH GI_TYPELIB_PATH
       export PATH="#{opt_bin}:#{HOMEBREW_PREFIX}/bin:$PATH"
-      export GI_TYPELIB_PATH="#{HOMEBREW_PREFIX}/lib/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
       export YDOTOOL_SOCKET="${YDOTOOL_SOCKET:-${XDG_RUNTIME_DIR}/juhradial-ydotool.sock}"
     SH
     python = "#{libexec}/bin/python3.15 -s"
@@ -118,7 +118,11 @@ class JuhradialMx < Formula
       "juhradiald"         => "#{python} #{app}/homebrew/daemon-session.py #{libexec}/bin/juhradiald-real #{helper}",
     }
     commands.each do |name, command|
-      (bin/name).write "#!/bin/sh\n#{common}exec #{command} \"$@\"\n"
+      (bin/name).write <<~SH
+        #!/bin/sh
+        #{common}
+        exec #{command} "$@"
+      SH
       chmod 0755, bin/name
     end
 
