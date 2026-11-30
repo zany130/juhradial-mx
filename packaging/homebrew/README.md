@@ -1,10 +1,9 @@
 # Native Homebrew development tap (Linux)
 
-This packaging branch is based directly on upstream master, independently of
-the other packaging experiments. It is a **formula**, not an installer wrapper
-or binary application bundle. Revision 4 builds the checksummed shared XDG
-source commit `ea773d51110c4bf56595a271b97ab750c0e2adf3` from the fork, plus an
-inline Rust profile-path correction, using its Cargo lockfile. The GUI/overlay are installed from that same
+This integration branch combines the AppImage, Homebrew, Flatpak PR #215 and
+XDG/desktop PR #221 work. See ../INTEGRATION.md for reconciliation and tests. It is a **formula**, not an installer wrapper
+or binary application bundle. Revision 5 builds the checksummed merged
+source commit `3c6232f93014a05c3f1407120c930fda68993ec2` from the fork, using its Cargo lockfile. The GUI/overlay are installed from that same
 source. No files are installed into `/usr`, `/etc`, or the boot image.
 
 ## Development installation
@@ -13,7 +12,7 @@ Use an existing Homebrew installation. Clone this branch, then register the
 checkout as a local development tap (the tap name is used by helper dependencies):
 
 ```sh
-git clone --branch homebrew https://github.com/zany130/juhradial-mx.git juhradial-homebrew
+git clone --branch integration/all-packages https://github.com/zany130/juhradial-mx.git juhradial-homebrew
 brew tap --custom-remote zany130/juhradial-dev "$PWD/juhradial-homebrew"
 brew install zany130/juhradial-dev/juhradial-mx
 brew test zany130/juhradial-dev/juhradial-mx
@@ -100,8 +99,8 @@ service. An ordinary service stop still exits cleanly without a restart.
 Qt, GTK, overlay, Flow and Rust profiles now agree on absolute XDG base paths;
 empty and relative XDG values use the standard defaults. Existing configuration
 is not moved. Keep the GUI and user-service environment consistent when choosing
-custom XDG paths. The source pin carries only the shared XDG commit, not the
-later screenshot/file-manager changes or Flatpak-specific code.
+custom XDG paths. The source pin includes PR #221 screenshot/file-manager changes and the
+package-aware startup paths; Flatpak restrictions apply only inside Flatpak.
 
 ## Hardware access on Bazzite
 

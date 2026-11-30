@@ -57,7 +57,8 @@ installed automatically.
 
 Configuration follows absolute XDG paths, normally `~/.config/juhradial`.
 Invalid relative/empty values use defaults. Flatpak configuration is not copied.
-The shared XDG corrections do not bring in later portal work.
+This integration branch also includes PR #221 desktop file-manager/screenshot
+helpers; package-specific behavior remains conditional on the runtime.
 
 ## Native commands and device access
 
