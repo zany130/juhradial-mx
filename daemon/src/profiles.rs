@@ -266,20 +266,11 @@ pub mod direction {
 
 /// Get the config directory path (~/.config/juhradial/) (Story 3.1: Task 2.1, 2.3)
 ///
-/// Respects XDG_CONFIG_HOME if set, otherwise uses ~/.config/
+/// Uses the same absolute-XDG validation as config.json. Empty or relative
+/// XDG_CONFIG_HOME values fall back to ~/.config/.
 pub fn get_config_dir() -> PathBuf {
-    // Check XDG_CONFIG_HOME first (Task 2.3)
-    if let Ok(xdg_config) = std::env::var("XDG_CONFIG_HOME") {
-        return PathBuf::from(xdg_config).join(CONFIG_DIR_NAME);
-    }
-
-    // Fall back to ~/.config/
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home).join(".config").join(CONFIG_DIR_NAME);
-    }
-
-    // Last resort fallback
-    PathBuf::from(".config").join(CONFIG_DIR_NAME)
+    crate::config::Config::default_config_dir()
+        .unwrap_or_else(|| PathBuf::from(".config").join(CONFIG_DIR_NAME))
 }
 
 /// Get the profiles.json file path (Story 3.1: Task 2.2)

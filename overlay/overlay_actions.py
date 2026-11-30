@@ -7,10 +7,9 @@ and settings launcher.
 SPDX-License-Identifier: GPL-3.0
 """
 
-from config_paths import CONFIG_DIR, CONFIG_FILE, PROFILES_FILE
-
 import os
 import sys
+from config_paths import CONFIG_FILE, PROFILES_FILE
 import subprocess
 
 from PyQt6.QtGui import QColor, QPixmap, QPainter
