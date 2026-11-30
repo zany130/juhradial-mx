@@ -1104,9 +1104,10 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
         try:
             if cmd_type == "exec":
                 try:
-                    cmd_args = shlex.split(cmd)
+                    cmd_args = (["juhradial-run-command", "--exec", cmd]
+                                if os.environ.get("FLATPAK_ID") else shlex.split(cmd))
                     subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                        cmd_args, stdout=subprocess.DEVNULL
                     )
                 except ValueError as e:
                     print(f"Invalid command syntax: {cmd} - {e}")
@@ -1121,7 +1122,9 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
                     )
             elif cmd_type == "emoji":
                 import shutil
-                if shutil.which("plasma-emojier"):
+                if os.environ.get("FLATPAK_ID"):
+                    emoji_cmd = ["juhradial-run-command", "--emoji"]
+                elif shutil.which("plasma-emojier"):
                     emoji_cmd = ["plasma-emojier"]
                 elif shutil.which("gnome-characters"):
                     emoji_cmd = ["gnome-characters"]
@@ -1168,9 +1171,10 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
         try:
             if cmd_type == "exec":
                 try:
-                    cmd_args = shlex.split(cmd)
+                    cmd_args = (["juhradial-run-command", "--exec", cmd]
+                                if os.environ.get("FLATPAK_ID") else shlex.split(cmd))
                     subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                        cmd_args, stdout=subprocess.DEVNULL
                     )
                 except ValueError as e:
                     print(f"Invalid command syntax: {cmd} - {e}")
