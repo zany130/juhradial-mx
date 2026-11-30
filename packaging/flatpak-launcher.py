@@ -18,6 +18,10 @@ os.environ['TMPDIR'] = str(runtime)
 settings = [sys.executable, str(BASE / 'settings-qt/main.py')]
 if len(sys.argv) > 1 and sys.argv[1] == '--python':
     os.execv(sys.executable, [sys.executable] + sys.argv[2:])
+# Read-only helper commands (settings-qt/bridge/ctl.py): status, doctor, dpi, ...
+if len(sys.argv) > 1 and sys.argv[1] in ('status', 'doctor', 'dpi', 'host', 'keypad-page',
+                                         'reload', 'help', '--help', '-h'):
+    os.execv(sys.executable, [sys.executable, str(BASE / 'settings-qt/bridge/ctl.py')] + sys.argv[1:])
 control_path = runtime / 'supervisor.sock'
 lock = (runtime / 'supervisor.lock').open('w')
 try:
@@ -93,6 +97,7 @@ if os.environ.get('FLATPAK_ID'):
         time.sleep(.05)
     if not input_socket.exists():
         print('Bundled input helper unavailable; check /dev/uinput access. Shortcuts may fail.', flush=True)
+        print('Host setup is needed once: sh "$(flatpak info --show-location ' + os.environ['FLATPAK_ID'] + ')/files/share/juhradial/host-setup.sh"', flush=True)
 
 config = Path(os.environ['XDG_CONFIG_HOME']) / 'juhradial/config.json'
 daemon_command = [str(APP_ROOT / 'bin/juhradiald'), '--config', str(config)]

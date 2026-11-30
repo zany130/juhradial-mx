@@ -4,27 +4,6 @@
   "build-commands": [],
   "modules": [
     {
-      "name": "ydotool",
-      "buildsystem": "simple",
-      "sources": [
-        {
-          "type": "archive",
-          "url": "https://codeload.github.com/ReimuNotMoe/ydotool/tar.gz/refs/tags/v1.0.4",
-          "sha256": "ba075a43aa6ead51940e892ecffa4d0b8b40c241e4e2bc4bd9bd26b61fde23bd",
-          "archive-type": "tar-gzip"
-        }
-      ],
-      "build-commands": [
-        "cc -O2 -o ydotoold Daemon/ydotoold.c",
-        "cc -O2 -o ydotool Client/ydotool.c Client/tool_click.c Client/tool_mousemove.c Client/tool_type.c Client/tool_key.c",
-        "install -Dm755 ydotool /app/bin/ydotool",
-        "install -Dm755 ydotoold /app/bin/ydotoold"
-      ],
-      "post-install": [
-        "install -Dm644 /run/build/ydotool/LICENSE /app/share/licenses/org.juhlabs.JuhRadialMX/ydotool/LICENSE"
-      ]
-    },
-    {
       "name": "wl-clipboard",
       "buildsystem": "meson",
       "sources": [

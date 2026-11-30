@@ -1,86 +1,83 @@
-# Experimental self-contained Flatpak
+# Flatpak
 
-This KDE/x86_64 prototype bundles the Qt/QML settings application, PyQt radial
-overlay, Rust daemon and desktop helpers. It needs no separate daemon RPM,
-sysext or host systemd service. The independent AppImage lives on the `appimage`
-branch; no AppImage packaging is included here.
+`packaging/org.juhlabs.JuhRadialMX.yaml` builds JuhRadial MX as a Flatpak from this source tree. It is meant for [Flatpark](https://flatpark.org/) or a repository hosted by the project, not for Flathub (see the last section).
 
-## Build
+The Flatpak ships the application. It cannot grant itself access to the mouse, so there is a one-time host step (below).
 
-Use `flatpak-builder`, KDE Platform/SDK 6.10 and its matching
-`org.freedesktop.Sdk.Extension.rust-stable` extension. From this checkout:
+## Credits
 
-```sh
-flatpak-builder --jobs=4 --repo=repo build-dir packaging/org.juhlabs.JuhRadialMX.yaml
-flatpak build-bundle repo JuhRadialMX.flatpak org.juhlabs.JuhRadialMX master
+The desktop-integration side is [zany130](https://github.com/zany130)'s work from [zany130/juhradial-mx@flatpak](https://github.com/zany130/juhradial-mx/tree/flatpak), kept with its original commits: the portal helpers for the file manager and screenshots, the `juhradial-run-command` mapping, login startup through the Background portal, the Python supervisor, the XDG config paths, the bundled `wl-clipboard`/`playerctl`/`xdotool`, and the tests under `tests/test_flatpak_*.py`. The build setup (KDE 6.11 and the PyQt BaseApp, aarch64, the CI workflow, the host setup script, the permission notes) was added on top.
+
+## What the Flatpak can and cannot do
+
+| | |
+|---|---|
+| Bundled | the daemon (`juhradiald`), the Qt overlay (the radial menu), the Qt Settings app, a private `ydotoold`, `wl-clipboard`, `playerctl`, `xdotool`, PyQt6 (from the BaseApp), `cryptography`, `requests` and `zeroconf` (Flow) |
+| Not bundled | the GTK Settings fallback and the niri layer-shell host (both need GTK 4 and libadwaita, which the KDE runtime does not ship) |
+| Cannot do from inside the sandbox | install udev rules, load the `uinput` module, add you to a group |
+| Needs the host | udev rules for `/dev/hidraw*` and `/dev/uinput` (`host-setup.sh`), a Wayland or X11 session |
+| Not covered | the systemd user unit, the Hyprland window rules and the GNOME extension that `install.sh` handles |
+
+`QtQuick.VectorImage` is missing from the PyQt6 base app's Qt; the Settings app has a stand-in for it (spot illustrations only).
+
+Behaviour that depends on the host compositor is unchanged: KWin scripting, GNOME's cursor helper and Hyprland window rules all live on the host.
+
+### Desktop actions without leaving the sandbox
+
+There is no `flatpak-spawn` and no `org.freedesktop.Flatpak` permission, so nothing runs on the host.
+
+- Screenshots use the Screenshot portal. "Files" opens the desktop file manager through `org.freedesktop.FileManager1.ShowFolders`, following PR #221. This grants no home/filesystem access or arbitrary host execution. The older chooser flow remains available as the explicitly named `portal_choose_folder.py` helper.
+- Login startup uses the Background portal; only the portal's confirmed answer changes the switch. It is off by default in the Flatpak.
+- Volume actions send media keys through the bundled `ydotool`, lock uses the `org.freedesktop.ScreenSaver` D-Bus call, media controls use the bundled `playerctl`.
+- Custom commands run inside the sandbox. Host programs (for example `hyprctl`, a calculator or an editor) are not reachable; the preset actions for them show a notification that says so. Commands saved by an earlier setup need to be reassigned.
+- The supervisor (`juhradial-mx`) accepts `--background`, `--restart-daemon`, `--restart-overlay` and `--quit`, talks to its running instance over a private socket, and refuses to start when a native JuhRadial installation owns the D-Bus name. `status`, `doctor`, `dpi`, `host`, `keypad-page` and `reload` go to `settings-qt/bridge/ctl.py`.
+
+## Sandbox permissions
+
+| Permission | Why |
+|---|---|
+| `--socket=wayland`, `--share=ipc`, `--device=dri` | overlay and Settings windows |
+| `--socket=x11` | the overlay positions itself through XWayland. `--socket=fallback-x11` would not expose the X socket when Wayland is available, so the overlay would lose positioning. The Settings window runs natively on Wayland |
+| `--device=all` | `/dev/hidraw*` (HID++), `/dev/input/event*`, `/dev/uinput` (ydotool). `--device=input` (newer Flatpak) only covers `/dev/input` and uinput, not hidraw, and there is no narrower hidraw permission, so the daemon cannot see the mouse without this. It only makes the nodes visible; the host's udev permissions still decide whether they can be opened |
+| `--share=network` | Logitech Flow finds peers on the LAN and pairs with them over HTTP |
+| `--own-name=org.kde.juhradialmx`, `--own-name=org.kde.juhradialmx.*` | the daemon's D-Bus name |
+| `--talk-name=org.kde.KWin`, `org.kde.kglobalaccel`, `org.kde.plasmashell`, `org.freedesktop.Notifications`, `org.freedesktop.UPower`, `org.kde.StatusNotifierWatcher` | cursor position and window tracking through KWin scripts, global shortcuts, notifications, battery, tray |
+| `--talk-name=org.freedesktop.FileManager1` | Opens the home folder in the desktop file manager (PR #221) |
+| `--talk-name=org.freedesktop.ScreenSaver`, `--talk-name=org.mpris.MediaPlayer2.*` | the lock action and media controls |
+
+Not requested: any `--filesystem`, `--socket=session-bus`, `--talk-name=org.freedesktop.Flatpak`, `flatpak-spawn`. KWin reads the script file the daemon writes from `$XDG_RUNTIME_DIR/app/org.juhlabs.JuhRadialMX`, which Flatpak already shares with the host at the same path; the supervisor points `TMPDIR` there.
+
+KWin scripting, X11 and `--device=all` are powerful permissions. This is not a strong isolation boundary, only a packaging one.
+
+The config lives in the sandbox (`~/.var/app/org.juhlabs.JuhRadialMX/config/juhradial`), not in `~/.config/juhradial`; the overlay, Settings and Flow all use the same XDG paths (`overlay/config_paths.py`).
+
+## One-time host setup
+
+The daemon needs read and write access to the mouse's hidraw node and to `/dev/uinput`. On the host, once:
+
+```bash
+sh "$(flatpak info --show-location org.juhlabs.JuhRadialMX)/files/share/juhradial/host-setup.sh"
 ```
 
-The manifest builds local sources. Downloaded dependencies have pinned hashes;
-Cargo uses generated offline source inputs and the lockfile. Python wheels limit
-this prototype to x86_64. Qt comes from the KDE runtime. Keep build directories
-outside folders managed by synchronization software.
+From a source checkout: `sh packaging/flatpak/host-setup.sh` (add `--dry-run` to print the steps first). It installs `60-ydotool-uinput.rules`, `70-juhradialmx-uaccess.rules` and `99-juhradialmx.rules` into `/etc/udev/rules.d`, loads `uinput` now and at boot, reloads udev and adds you to the `input` group, the same as `install.sh`. Reconnect the mouse, or log out and in.
 
-The supervisor owns the daemon, overlay, settings and private `ydotoold` helper.
-It supports `--background`, `--restart-daemon`, `--restart-overlay` and `--quit`,
-uses an app-private control socket, and refuses conflicting D-Bus owners.
-Input-helper communication uses a private socket with mode 0600. No host input
-service is installed. Settings, overlay, profiles and Flow use the same private
-XDG directories. Temporary KWin scripts use the shared app runtime directory.
+On image-based systems (Bazzite, Silverblue) `/etc/udev/rules.d` and `/etc/modules-load.d` are writable and survive updates; `usermod -aG input` may need the group entry copied from `/usr/lib/group` first, which `install.sh` handles and this script does not.
 
-## Desktop actions and permissions
+## Build and test
 
-- Login startup uses the Background portal. Only a confirmed portal result updates
-  the switch. The desktop manages its startup entry for `juhradial-mx --background`.
-- Screenshots use the Screenshot portal. Files opens the desktop file manager
-  through scoped FileManager1 access; no blanket home access or host execution
-  is granted. The explicit `portal_choose_folder.py` utility retains the older
-  chooser/OpenURI flow for callers that need selection.
-- Media controls use bundled playerctl and scoped MPRIS D-Bus access. Lock uses
-  the ScreenSaver service. Default volume actions send media keys through the
-  bundled input helper. Keyboard/mouse actions use bundled ydotool/xdotool.
-- Custom commands execute **inside the Flatpak**. There is no permission for
-  `org.freedesktop.Flatpak`, no host-command service, and no host filesystem grant.
-  Arbitrary host application selection/launching (including other Flatpaks) is
-  unavailable. Calculator, editor and emoji application presets explain this
-  limitation. Host-launch actions saved by the earlier permissive prototype must
-  be reassigned. URLs and files may still use supported desktop portals.
-- Flow has networking and bundled requests, zeroconf and wl-clipboard. Trust,
-  pairing keys and clipboard consent share the GUI's XDG paths. This enables
-  testing, but does not establish that cross-computer Flow works.
+```bash
+flatpak-builder --user --install-deps-from=flathub --force-clean \
+    --install build packaging/org.juhlabs.JuhRadialMX.yaml
+flatpak run org.juhlabs.JuhRadialMX                 # Settings, services in the background
+flatpak run org.juhlabs.JuhRadialMX --background    # services only
+flatpak run org.juhlabs.JuhRadialMX doctor          # status check
+```
 
-Hardware exposure still requires `--device=all`: earlier tests with only input,
-USB and DRI hid hidraw/uinput. This does not grant Unix device permissions. The
-existing test desktop already had device ACLs/input-group membership. KWin
-scripting access and X11 access are powerful permissions too; this is not a
-strong isolation boundary despite the absence of generic host execution.
+`.github/workflows/flatpak.yml` builds on every change to the manifest and runs smoke tests in the sandbox (the binaries start, the Python modules and the portal helpers import, the Settings Qt report runs, the host script finds its rules, the supervisor starts the daemon). It has no mouse, no uinput permission and no desktop session, so the overlay is not exercised there.
 
-## Validation (2026-11-28)
+The portal and supervisor tests run on a private D-Bus session and need `JUH_TEST_PRIVATE_BUS=1` so they never talk to your desktop portal:
 
-Current source includes upstream `b6fb174` (0.4.5-beta.7). Tests ran on Bazzite
-using existing Flatpak tools and SDKs, without installing the new package or
-interrupting the installed application.
-
-- Release build/export succeeded; six MX Keypad protocol tests passed.
-- All 14 QML smoke targets compiled/instantiated. The harness emits image-provider
-  and teardown warnings; this is not a warning-free interactive UI test.
-- Seven action-routing tests; three private-bus folder/screenshot portal tests;
-  two private-bus media/lock tests; four Background portal/backend tests passed.
-- Supervisor test passed duplicate launch, independent restarts, shutdown and
-  child cleanup using stub children on a private bus.
-- 38 bundled Flow tests passed, plus a real loopback HTTP pairing exchange:
-  invalid pairing rejected, valid pairing accepted. Discovery was mocked.
-- XDG overlay reload and Flow consent/path regressions passed.
-- The private input helper started with a 0600 socket and shut down cleanly.
-  No desktop input was injected by this check.
-- A host-spawn probe was denied under manifest permissions.
-- AppStream validation passed with a pedantic notice; desktop entry validation
-  passed. These are not Flathub acceptance checks.
-
-Portal tests use `dbus-run-session` and require `JUH_TEST_PRIVATE_BUS=1`, so they
-cannot accidentally send test requests to the user's desktop portal. Run with
-PyQt6/PyGObject available, for example:
-
-```sh
+```bash
 dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_background.py
 dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_file_portals.py
 dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_desktop_bus.py
@@ -90,31 +87,25 @@ python3 tests/test_flow_xdg.py
 python3 tests/test_overlay_config_paths.py
 ```
 
-Earlier prototype live checks established HID++ reads, Actions Ring operation,
-KWin cursor/overlay round trips, settings on Wayland and XWayland, and real KDE
-portal autostart enable/disable. Those are historical results, not a complete
-hardware retest of this revision. The upstream nested application-picker sizing
-fix is included through the upstream merge.
+### Updating the Rust crates
 
-## Remaining limitations
+`packaging/cargo-sources.json` has to match `daemon/Cargo.lock`; CI fails when it does not. Regenerate it after a dependency change:
 
-- No second computer was available: real discovery, handoff, remote input and
-  clipboard synchronization remain unverified. Host firewall rules, peer device
-  permissions and compositor clipboard policy may block Flow. No firewall or
-  host security configuration was changed. X11-only clipboard fallback needs
-  xclip, which this Wayland-focused prototype does not bundle.
-- Real screenshot/folder dialogs, physical media keys and lock behavior were not
-  exercised in this revision; their routing/protocol tests use private services.
-- No logout/login autostart test. A normal Flatpak installation discoverable by
-  the desktop is needed; project-local installation roots are unsuitable.
-- The overlay needs XWayland for positioning. GTK fallback settings and niri
-  layer-shell support are not bundled. Clean-host hardware access, Bluetooth,
-  haptics, all physical mappings and MX Keypad hardware are not fully verified.
-- Some built-in host-app actions remain unsupported rather than escaping the
-  sandbox. Network access does not imply native updater/self-install support.
+```bash
+git clone https://github.com/flatpak/flatpak-builder-tools
+python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py daemon/Cargo.lock -o packaging/cargo-sources.json
+```
 
-This is not a Flathub submission. The manifest is AI-assisted; current
-[Flathub requirements](https://docs.flathub.org/docs/for-app-authors/requirements)
-prohibit AI-assisted manifests. Domain ownership, binary dependency policy,
-permissions and desktop-specific functionality also need review before any
-future submission. No approval or Flathub compatibility is claimed.
+### Building a release
+
+The manifest builds the checkout it sits in (`type: dir`). A package repository can point the `dir` sources at a release tag with `type: git` and `tag:`/`commit:` instead.
+
+## Testing status
+
+- CI builds the Flatpak and smoke-tests the sandbox (see above), on x86_64.
+- zany130 tested the daemon, the overlay and the KWin integration on Bazzite (KDE Plasma, Wayland) with `--socket=x11`, with an MX Master 2S and an MX 4, on their earlier KDE 6.10 build.
+- Not tested: this exact merged build on real hardware or a real desktop, `host-setup.sh` outside `--dry-run`, aarch64 (in the manifest, not built), real Flow pairing between two computers, login autostart across a logout, the real screenshot and folder dialogs.
+
+## Flathub
+
+This is not a Flathub submission. The Flathub requirements prohibit AI-assisted manifests, and zany130's branch notes that its manifest was AI-assisted, so it is not eligible as it stands. Domain ownership, binary dependency policy (the Python wheels), permissions and desktop-specific functionality would also need review first.
