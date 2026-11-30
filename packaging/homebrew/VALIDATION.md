@@ -58,3 +58,14 @@ No host udev rules, firewall, kernel settings or system services were changed.
 Earlier build failures exposed CMake compatibility, launcher quoting and a
 support-file move bug; these were fixed before the successful final checks.
 This remains a third-party development tap, not an accepted Homebrew/core formula.
+
+## Desktop startup cleanup (revision 2)
+
+The revision-2 source upgrade and installed formula test passed. Four isolated
+integration tests passed, including removal of only this tap's old menu link,
+preservation of foreign entries, overlay/CLI argument routing without daemon
+startup, and private-bus daemon lifecycle. Formula style passed. The installed
+overlay desktop entry has NoDisplay=true; user registration retains only the
+settings entry. The overlay launcher no longer starts a daemon: use the systemd
+user service separately. No service or login-startup preferences were changed
+for this update. Live hardware testing was not repeated for this launcher change.
