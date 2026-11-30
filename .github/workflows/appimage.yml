@@ -1,0 +1,47 @@
+name: AppImage packaging
+on:
+  push:
+    branches: [master, appimage, 'review/appimage-*']
+    paths: ['daemon/**', 'crates/**', 'overlay/**', 'settings-qt/**', 'assets/**', 'packaging/appimage/**', 'packaging/native_input.py', 'tests/**', '.github/workflows/appimage.yml']
+  pull_request:
+    paths: ['daemon/**', 'crates/**', 'overlay/**', 'settings-qt/**', 'assets/**', 'packaging/appimage/**', 'packaging/native_input.py', 'tests/**', '.github/workflows/appimage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Lifecycle, publication and ABI regression tests
+        run: |
+          python3 tests/test_native_input.py
+          python3 tests/test_appimage_builder.py
+          python3 tests/test_appimage_packaging.py
+      - name: Build with pinned inputs and enforce glibc baseline
+        env:
+          CONTAINER_ENGINE: docker
+        run: packaging/appimage/build.sh artifacts
+      - name: Clean-runtime smoke tests
+        run: |
+          for distro in debian:bookworm-slim ubuntu:24.04; do
+            docker run --rm -v "$PWD/artifacts:/artifacts:ro" "$distro" sh -ec '
+              apt-get update
+              apt-get install -y --no-install-recommends libfontconfig1 libgl1 libegl1 libopengl0
+              cd /tmp
+              /artifacts/JuhRadialMX-x86_64.AppImage --appimage-extract >/dev/null
+              mkdir runtime; chmod 700 runtime
+              export XDG_RUNTIME_DIR=/tmp/runtime QT_QPA_PLATFORM=offscreen
+              ./squashfs-root/AppRun --python -c "import PyQt6.QtQml, gi, cryptography, requests, zeroconf"
+              ./squashfs-root/AppRun --python ./squashfs-root/usr/share/juhradial/settings-qt/bridge/compat.py
+              ./squashfs-root/AppRun --python ./squashfs-root/usr/share/juhradial/settings-qt/tools/qml_check.py
+              ./squashfs-root/AppRun --python ./squashfs-root/usr/share/juhradial/settings-qt/tools/backend_test.py
+              ./squashfs-root/usr/bin/juhradiald --version
+              ./squashfs-root/AppRun --doctor
+            '
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: appimage-x86_64
+          path: artifacts/*

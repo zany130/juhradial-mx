@@ -36,7 +36,8 @@ class FreshAppDirTest(unittest.TestCase):
             (runtime / 'lib/python3.13/site-packages/example.py').write_text('old runtime')
             (packages / 'example.py').write_text('package override')
             for name in ('LICENSE', 'assets/juhradial-mx.svg', 'packaging/appimage/AppRun',
-                         'packaging/appimage/process-launcher.py'):
+                         'packaging/appimage/process-launcher.py', 'packaging/native_input.py',
+                         'packaging/appimage/desktop.py', 'packaging/appimage/diagnostics.py'):
                 (repo / name).write_text('fixture')
             (runtime / 'bin/python3.13').write_text('fixture interpreter')
             daemon = root / 'daemon'

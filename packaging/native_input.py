@@ -54,8 +54,12 @@ class InputHelper:
         os.environ['YDOTOOL_SOCKET'] = str(self.path)
         if socket_ready(self.path, recover_stale=self.managed):
             return True
-        self.process = subprocess.Popen([self.binary, '--socket-path=' + str(self.path),
-                                         '--socket-perm=0600'])
+        try:
+            self.process = subprocess.Popen([self.binary, '--socket-path=' + str(self.path),
+                                             '--socket-perm=0600'])
+        except OSError as error:
+            print(f'Input helper unavailable: {error}', file=sys.stderr)
+            return False
         for _ in range(100):
             if self.process.poll() is not None:
                 break

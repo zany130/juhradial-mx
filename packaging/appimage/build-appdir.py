@@ -16,6 +16,10 @@ import textwrap
 
 
 def assemble(a, repo, out):
+    version = getattr(a, 'python_version', '3.13')
+    debian = getattr(a, 'layout', 'kde') == 'debian'
+    qml_root = a.runtime / ('lib/x86_64-linux-gnu/qt6/qml' if debian else 'lib/qml')
+    plugin_root = a.runtime / ('lib/x86_64-linux-gnu/qt6/plugins' if debian else 'lib/plugins')
     usr = out / 'usr'
     usr.mkdir(exist_ok=True)
 
@@ -31,22 +35,34 @@ def assemble(a, repo, out):
     copy(repo / 'assets', usr / 'share/juhradial/assets')
     copy(repo / 'settings-qt', usr / 'share/juhradial/settings-qt')
     copy(repo / 'settings-qt/assets/wheels', usr / 'share/juhradial/assets/wheels')
-    copy(a.runtime / 'lib/python3.13', usr / 'lib/python3.13')
+    copy(a.runtime / f'lib/python{version}', usr / f'lib/python{version}')
     # Prefer the tested app's versions where the runtime has overlapping modules.
-    copy(a.python_packages, usr / 'lib/python3.13/site-packages')
+    copy(a.python_packages, usr / f'lib/python{version}/site-packages')
     # The wheel includes bindings for Qt modules absent from this runtime and unused
     # by JuhRadial (e.g. QtPdf). Keep only the bindings used by the application.
-    pyqt = usr / 'lib/python3.13/site-packages/PyQt6'
+    pyqt = usr / f'lib/python{version}/site-packages/PyQt6'
     needed = {'QtCore', 'QtDBus', 'QtGui', 'QtNetwork', 'QtQml', 'QtQuick', 'QtSvg', 'QtWidgets', 'sip'}
     for binding in pyqt.glob('*.so'):
         if binding.name.split('.')[0] not in needed:
             binding.unlink()
-    copy(a.runtime / 'bin/python3.13' , usr / 'bin/python3.13')
+    copy(a.runtime / f'bin/python{version}' , usr / f'bin/python{version}')
     (usr / 'bin/python3').unlink(missing_ok=True)
-    (usr / 'bin/python3').symlink_to('python3.13')
+    (usr / 'bin/python3').symlink_to(f'python{version}')
     copy(a.daemon, usr / 'bin/juhradiald')
     # The daemon is an explicit native build input; GUI files were copied above.
     copy(repo / 'packaging/appimage/process-launcher.py', usr / 'share/juhradial/process-launcher.py')
+    copy(repo / 'packaging/appimage/diagnostics.py', usr / 'share/juhradial/diagnostics.py')
+    copy(repo / 'packaging/native_input.py', usr / 'share/juhradial/native_input.py')
+    copy(repo / 'packaging/appimage/desktop.py', usr / f'lib/python{version}/site-packages/appimage_desktop.py')
+    (usr / 'bin/qt.conf').write_text('[Paths]\nPrefix=..\nPlugins=lib/plugins\nQmlImports=lib/qml\n')
+    helpers = ('ydotool', 'ydotoold', 'playerctl', 'wl-copy', 'wl-paste', 'xclip',
+               'xdotool', 'dbus-send', 'notify-send', 'pactl') if debian else ()
+    for name in helpers:
+        copy(a.runtime / 'bin' / name, usr / 'bin' / name)
+        launcher = out / 'launchers' / name
+        launcher.parent.mkdir(exist_ok=True)
+        launcher.write_text('#!/bin/sh\nexec "$APPDIR/usr/bin/' + name + '" "$@"\n')
+        launcher.chmod(0o755)
     copy(repo / 'packaging/appimage/AppRun', out / 'AppRun')
     (out / 'AppRun').chmod(0o755)
     for name in ('juhradial-mx', 'juhradial-settings'):
@@ -54,28 +70,25 @@ def assemble(a, repo, out):
         p.parent.mkdir(exist_ok=True)
         p.write_text('#!/bin/sh\nexec "$APPDIR/AppRun" "$@"\n')
         p.chmod(0o755)
-    for module in ('QtQml', 'QtQuick', 'QtCore', 'Qt', 'QML'):
-        copy(a.runtime / 'lib/qml' / module, usr / 'lib/qml' / module)
-    for plugin in ('platforms', 'imageformats', 'iconengines', 'platforminputcontexts',
-                   'platformthemes', 'egldeviceintegrations', 'xcbglintegrations',
-                   'styles', 'tls', 'networkinformation', 'wayland-decoration-client',
-                   'wayland-graphics-integration-client', 'wayland-shell-integration'):
-        copy(a.runtime / 'lib/plugins' / plugin, usr / 'lib/plugins' / plugin)
-    qt = usr / 'lib/python3.13/site-packages/PyQt6/Qt6'
+    # Keep the distribution's complete Qt runtime tree, including QML plugins.
+    copy(qml_root, usr / 'lib/qml')
+    copy(plugin_root, usr / 'lib/plugins')
+    qt = usr / f'lib/python{version}/site-packages/PyQt6/Qt6'
     qt.mkdir(exist_ok=True)
     for name, target in [('lib', '../../../../x86_64-linux-gnu'),
                          ('plugins', '../../../../plugins'), ('qml', '../../../../qml')]:
         p = qt / name
         if not p.exists() and not p.is_symlink():
             p.symlink_to(target)
-    copy(a.runtime / 'lib/x86_64-linux-gnu/girepository-1.0', usr / 'lib/girepository-1.0')
-    (usr / 'lib/python3.13/site-packages/sitecustomize.py').unlink(missing_ok=True)
-    (usr / 'lib/python3.13/sitecustomize.py').write_text(textwrap.dedent('''\
+    copy(a.runtime / ('lib/x86_64-linux-gnu/girepository-1.0'), usr / 'lib/girepository-1.0')
+    (usr / f'lib/python{version}/site-packages/sitecustomize.py').unlink(missing_ok=True)
+    (usr / f'lib/python{version}/sitecustomize.py').write_text(textwrap.dedent('''\
     from pathlib import Path
     import ctypes
     import sys
     # Replace Flatpak's /app-specific sitecustomize with process-local GI discovery.
     prefix = Path(sys.prefix)
+    sys.path.insert(0, str(prefix / "lib" / ("python" + str(sys.version_info.major) + "." + str(sys.version_info.minor)) / "site-packages"))
     repository = ctypes.CDLL(str(prefix / "lib/x86_64-linux-gnu/libgirepository-1.0.so.1"))
     for function, directory in [("g_irepository_prepend_search_path", "lib/girepository-1.0"),
                                 ("g_irepository_prepend_library_path", "lib/x86_64-linux-gnu")]:
@@ -101,7 +114,7 @@ def assemble(a, repo, out):
     for link in license_dest.rglob('*'):
         if link.is_symlink():
             link.unlink()
-    shutil.copytree(a.runtime / 'share/licenses', license_dest, dirs_exist_ok=True, symlinks=True)
+    shutil.copytree(a.runtime / ('share/doc' if debian else 'share/licenses'), license_dest, dirs_exist_ok=True, symlinks=True)
     for link in license_dest.rglob('*'):
         if link.is_symlink() and str(link.readlink()).startswith('/usr/share/licenses/'):
             target = license_dest / str(link.readlink()).removeprefix('/usr/share/licenses/')
@@ -155,7 +168,7 @@ def assemble(a, repo, out):
         subprocess.run([a.patchelf, '--set-rpath', rpath, str(p)], check=True,
                        stdout=subprocess.DEVNULL)
     (usr / 'share/juhradial/appimage-build.txt').write_text(
-        'Source commit: ' + subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
+        'Source commit: ' + (os.environ.get('JUHRADIAL_SOURCE_COMMIT') or subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip())
         + '\nIncludes local AppImage packaging changes.\nHost libraries: ' + ', '.join(sorted(external)) + '\n')
     return len(seen)
 
@@ -181,6 +194,8 @@ def build_appdir(args, repo):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--layout', choices=('kde', 'debian'), default='kde')
+    parser.add_argument('--python-version', default='3.13')
     parser.add_argument('--runtime', type=Path, required=True, help='KDE Platform files directory')
     parser.add_argument('--python-packages', type=Path, required=True, help='Matching Python 3.13 site-packages directory')
     parser.add_argument('--daemon', type=Path, required=True, help='Release daemon built from this checkout')

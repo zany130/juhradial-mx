@@ -5096,7 +5096,11 @@ class Backend(QObject):
     def _installed_launcher():
         if os.environ.get("JUHRADIAL_APPIMAGE"):
             image = os.environ.get("APPIMAGE")
-            return image if image and os.path.isfile(image) else None
+            if not image or not os.path.isfile(image):
+                return None
+            # Registration is opt-in when the user enables login startup.
+            from appimage_desktop import install
+            return str(install(image))
         for c in (shutil.which("juhradial-mx"), "/usr/local/bin/juhradial-mx",
                   "/usr/bin/juhradial-mx", str(pathlib.Path.home() / ".local/bin/juhradial-mx")):
             if c and os.path.exists(c):
@@ -5116,6 +5120,9 @@ class Backend(QObject):
 
     @staticmethod
     def _write_autostart(exec_path):
+        if os.environ.get("JUHRADIAL_APPIMAGE"):
+            from appimage_desktop import exec_argument
+            exec_path = exec_argument(exec_path) + " --background"
         AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
         AUTOSTART.write_text(
             "[Desktop Entry]\nType=Application\nName=JuhRadial MX\n"

@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Supervise bundled AppImage processes with private IPC."""
 import fcntl
+import json
 import os
 from pathlib import Path
 import signal
@@ -10,40 +11,85 @@ import sys
 import time
 
 from config_paths import CONFIG_DIR
+from native_input import InputHelper, private_directory
 
 APP_ROOT = Path(os.environ['APPDIR']) / 'usr'
 BASE = APP_ROOT / 'share/juhradial'
+if '--doctor' in sys.argv:
+    from diagnostics import report
+    print(json.dumps(report(APP_ROOT.parent), indent=2))
+    sys.exit(0)
 runtime = Path(os.environ['XDG_RUNTIME_DIR']) / 'juhradial-appimage'
 # Keep explicit daemon --config and every child on the same validated base.
 os.environ['XDG_CONFIG_HOME'] = str(CONFIG_DIR.parent)
-runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
+private_directory(runtime)
 # KWin needs a host-visible script path; the app runtime is already shared.
 os.environ['TMPDIR'] = str(runtime)
 settings = [sys.executable, str(BASE / 'settings-qt/main.py')]
 if len(sys.argv) > 1 and sys.argv[1] == '--python':
     os.execv(sys.executable, [sys.executable] + sys.argv[2:])
+if '--install-desktop' in sys.argv:
+    from appimage_desktop import install
+    print(install(os.environ['APPIMAGE']))
+    sys.exit(0)
 control_path = runtime / 'supervisor.sock'
+identity_path = runtime / 'running.json'
+image = Path(os.environ.get('APPIMAGE', os.environ['APPDIR'])).resolve()
+info = image.stat()
+identity = {'image': str(image), 'device': info.st_dev, 'inode': info.st_ino}
 lock = (runtime / 'supervisor.lock').open('w')
+
+
+def send(command):
+    deadline = time.monotonic() + 3
+    while True:
+        try:
+            with socket.socket(socket.AF_UNIX) as client:
+                client.settimeout(1)
+                client.connect(str(control_path))
+                client.sendall(command.encode())
+            return
+        except (FileNotFoundError, ConnectionRefusedError):
+            if time.monotonic() >= deadline:
+                raise SystemExit('Supervisor is not ready; retry shortly')
+            time.sleep(.05)
+
+
 try:
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except BlockingIOError:
-    for command in ('restart-daemon', 'restart-overlay', 'quit'):
-        if '--' + command in sys.argv:
-            with socket.socket(socket.AF_UNIX) as client:
-                client.settimeout(3)
-                client.connect(str(control_path))
-                client.sendall(command.encode())
-            sys.exit(0)
-    if '--background' in sys.argv:
+    if '--upgrade' in sys.argv:
+        send('quit')
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    sys.exit('Previous instance did not stop; upgrade cancelled')
+                time.sleep(.05)
+    else:
+        for command in ('quit', 'restart-daemon', 'restart-overlay'):
+            if '--' + command in sys.argv:
+                send(command)
+                sys.exit(0)
+        try:
+            running = json.loads(identity_path.read_text())
+        except (OSError, ValueError):
+            running = None
+        if running != identity:
+            sys.exit('A different AppImage is running. Use this image with --upgrade to switch safely.')
+        if '--background' not in sys.argv:
+            send('settings')
         sys.exit(0)
-    with socket.socket(socket.AF_UNIX) as client:
-        client.settimeout(3)
-        client.connect(str(control_path))
-        client.sendall(b'settings')
-    sys.exit(0)
 
 if '--quit' in sys.argv:
     sys.exit(0)
+if '--upgrade' in sys.argv:
+    from appimage_desktop import install
+    install(os.environ['APPIMAGE'])
+identity_path.write_text(json.dumps(identity))
 
 # Do not mix a native installation's daemon with this app's private config.
 for name in ('org.kde.juhradialmx', 'org.kde.juhradialmx.overlay'):
@@ -87,11 +133,13 @@ def terminate(child):
 config = Path(os.environ['XDG_CONFIG_HOME']) / 'juhradial/config.json'
 daemon_command = [str(APP_ROOT / 'bin/juhradiald'), '--config', str(config)]
 overlay_command = [sys.executable, str(BASE / 'juhradial-overlay.py')]
-daemon = launch(daemon_command)
-overlay = launch(overlay_command)
-if not any(arg in sys.argv for arg in ('--background', '--restart-daemon', '--restart-overlay')):
-    launch(settings + sys.argv[1:])
+injector = InputHelper(APP_ROOT / 'bin/ydotoold', runtime, os.environ.get('YDOTOOL_SOCKET'))
 try:
+    injector.start()
+    daemon = launch(daemon_command)
+    overlay = launch(overlay_command)
+    if not any(arg in sys.argv for arg in ('--background', '--restart-daemon', '--restart-overlay')):
+        launch(settings + [arg for arg in sys.argv[1:] if arg != '--upgrade'])
     failures = 0
     while not stopping and overlay.poll() is None:
         try:
@@ -128,6 +176,8 @@ try:
 finally:
     for child in children:
         terminate(child)
+    injector.close()
+    identity_path.unlink(missing_ok=True)
     control.close()
     control_path.unlink(missing_ok=True)
     # These transient scripts were loaded by our daemon, not installed on disk.
