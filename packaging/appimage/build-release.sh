@@ -23,9 +23,12 @@ python3 packaging/appimage/check-abi.py "$app" --max-glibc 2.36
 # Diagnostic commands never claim the desktop bus or open hardware.
 mkdir -p /build/runtime
 chmod 700 /build/runtime
-export XDG_RUNTIME_DIR=/build/runtime QT_QPA_PLATFORM=offscreen
+export XDG_RUNTIME_DIR=/build/runtime QT_QPA_PLATFORM=offscreen HOME=/build/test-home
+mkdir -p "$HOME"
 "$app/AppRun" --python -c 'import PyQt6.QtCore, PyQt6.QtSvg, PyQt6.QtQml, gi, cryptography, requests, zeroconf'
 "$app/AppRun" --python "$app/usr/share/juhradial/settings-qt/bridge/compat.py"
+"$app/AppRun" --python -c 'import sys; sys.path.insert(0, "/build/JuhRadialMX.AppDir/usr/share/juhradial"); from flow.keys import generate_identity; from flow.crypto import generate_x25519_keypair; from flow.marconi import derive_marconi_key; key, public, node = generate_identity(); assert generate_identity()[1] == public; peer, peer_public = generate_x25519_keypair(); assert len(derive_marconi_key(key, peer_public)) == 32'
+"$app/AppRun" --python -m pytest -q /build/source/overlay/flow/test_marconi.py /build/source/overlay/flow/test_juhflow_bridge.py
 desktop-file-validate "$app/juhradial-mx.desktop"
 "$app/usr/bin/juhradiald" --version
 find "$app" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +

@@ -10,6 +10,7 @@ import logging
 import os
 import re
 
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from .constants import FLOW_KEYS_DIR, FLOW_PEERS_DIR
@@ -70,7 +71,7 @@ def generate_identity():
     private_key, public_bytes = generate_x25519_keypair()
     node_id = generate_node_id()
 
-    priv_path.write_bytes(private_key.private_bytes_raw())
+    priv_path.write_bytes(private_key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()))
     os.chmod(priv_path, 0o600)
     pub_path.write_bytes(public_bytes)
     nid_path.write_bytes(node_id)

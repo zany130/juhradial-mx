@@ -106,3 +106,9 @@ temporary HOME/XDG roots and a private bus, including packaging lifecycle,
 profiles, XDG/Flow paths and settings. No installed app or live device was
 touched. New GitHub workflows have not run remotely; real mouse, login and
 compositor behavior of this newly built image remain untested.
+
+Flow uses the equivalent explicit raw-key serialization API so Debian 12's
+cryptography 38 works without changing stored keys or the wire format. All 38
+Flow protocol/bridge tests passed with this library in an isolated container,
+as did generating/reloading an identity and deriving a Marconi key. The release
+build repeats these checks against its bundled Python dependencies.

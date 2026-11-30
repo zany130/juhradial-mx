@@ -11,6 +11,7 @@ import logging
 import os
 import struct
 
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import (
     X25519PrivateKey,
     X25519PublicKey,
@@ -32,7 +33,7 @@ logger = logging.getLogger("juhradial.flow.crypto")
 def generate_x25519_keypair():
     """Generate X25519 private key, return (private_key, public_key_bytes_32)."""
     private_key = X25519PrivateKey.generate()
-    public_bytes = private_key.public_key().public_bytes_raw()
+    public_bytes = private_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     return private_key, public_bytes
 
 
