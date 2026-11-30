@@ -14,8 +14,10 @@ FILES = ('packaging/native_input.py', 'packaging/homebrew/daemon-session.py',
 def update(check=False):
     path = ROOT / 'Formula/juhradial-mx.rb'
     source = path.read_text()
+    width = max(map(len, FILES))
     block = '  SUPPORT_SHA256 = {\n' + ''.join(
-        f'    "{name}" => "{hashlib.sha256((ROOT / name).read_bytes()).hexdigest()}",\n'
+        f'    "{name}"' + ' ' * (width - len(name) + 1)
+        + f'=> "{hashlib.sha256((ROOT / name).read_bytes()).hexdigest()}",\n'
         for name in FILES) + '  }.freeze\n'
     if '  SUPPORT_SHA256 = {' in source:
         updated = re.sub(r'  SUPPORT_SHA256 = \{\n.*?  \}.freeze\n', lambda _: block, source, flags=re.S)

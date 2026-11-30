@@ -28,6 +28,8 @@ jobs:
           brew tap --custom-remote zany130/juhradial-dev "$GITHUB_WORKSPACE"
           # Trust only the four formulas this job intentionally builds.
           brew trust --formula zany130/juhradial-dev/juhradial-mx zany130/juhradial-dev/gtk4-layer-shell zany130/juhradial-dev/playerctl zany130/juhradial-dev/ydotool
+      - name: Check formula style before compiling
+        run: brew style zany130/juhradial-dev/juhradial-mx
       - name: Build tap-local helper dependencies
         run: |
           # These tap-local dependencies have no published bottles yet.

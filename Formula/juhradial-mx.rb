@@ -84,12 +84,12 @@ class JuhradialMx < Formula
   patch :DATA
 
   SUPPORT_SHA256 = {
-    "packaging/native_input.py" => "ae2770c3dfa8713fbf343f59131389cb512144e5ac05837a6f3019a1cd93a2df",
+    "packaging/native_input.py"            => "ae2770c3dfa8713fbf343f59131389cb512144e5ac05837a6f3019a1cd93a2df",
     "packaging/homebrew/daemon-session.py" => "ba5dfe4802f32ea2417c6609af12306878a8605a057ddc61f9eb7560e7b3fd26",
-    "packaging/homebrew/desktop.py" => "8406092090e94cebb35b3518cfac2a95ed9214d2296e6025ef3c0f1278f2a8a9",
-    "packaging/homebrew/overlay.sh" => "97a81c426603bc196b6e5b771bb1d8a2ad70d6b73cc7475a7302037b178fd3ce",
-    "packaging/homebrew/settings.sh" => "4099b3ab0c78ac0477fb74e2f6242c8e182e091a3fbea32f9eb58ae2b1ad5983",
-    "packaging/homebrew/check-runtime.py" => "7b820165d8af69449a35dd978141d8e1526281796bb4d0b2e8df14ad7875d478",
+    "packaging/homebrew/desktop.py"        => "8406092090e94cebb35b3518cfac2a95ed9214d2296e6025ef3c0f1278f2a8a9",
+    "packaging/homebrew/overlay.sh"        => "97a81c426603bc196b6e5b771bb1d8a2ad70d6b73cc7475a7302037b178fd3ce",
+    "packaging/homebrew/settings.sh"       => "4099b3ab0c78ac0477fb74e2f6242c8e182e091a3fbea32f9eb58ae2b1ad5983",
+    "packaging/homebrew/check-runtime.py"  => "7b820165d8af69449a35dd978141d8e1526281796bb4d0b2e8df14ad7875d478",
   }.freeze
 
   def install
@@ -113,7 +113,7 @@ class JuhradialMx < Formula
     # changing an existing version's installed payload.
     SUPPORT_SHA256.each do |relative, digest|
       source = tap.path/relative
-      odie "Support checksum mismatch: #{relative}" unless Digest::SHA256.file(source).hexdigest == digest
+      odie "Support checksum mismatch: #{relative}" if Digest::SHA256.file(source).hexdigest != digest
       cp source, app/"homebrew"/source.basename
     end
 
