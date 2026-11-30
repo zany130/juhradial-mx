@@ -1,9 +1,10 @@
 # Native Homebrew development tap (Linux)
 
-This branch is based directly on upstream master, independently of the other
-packaging experiments. It is a **formula**, not an installer wrapper or binary
-application bundle. The Rust daemon is compiled from a checksummed upstream
-revision with its Cargo lockfile. The GUI/overlay are installed from that same
+This packaging branch is based directly on upstream master, independently of
+the other packaging experiments. It is a **formula**, not an installer wrapper
+or binary application bundle. Revision 3 builds the checksummed shared XDG
+source commit `ea773d51110c4bf56595a271b97ab750c0e2adf3` from the fork, plus an
+inline Rust profile-path correction, using its Cargo lockfile. The GUI/overlay are installed from that same
 source. No files are installed into `/usr`, `/etc`, or the boot image.
 
 ## Development installation
@@ -92,6 +93,15 @@ The daemon wrapper starts an input helper with a private mode-0600 socket under
 Homebrew sessions or a daemon already owning the bus name. No global ydotool
 service or world-writable socket is installed. With unavailable uinput access,
 HID++ controls can still work but synthetic keyboard/mouse actions may fail.
+If the daemon dies from a signal, the wrapper cleans up its helper and socket,
+then preserves that signal termination so `Restart=on-abnormal` can restart the
+service. An ordinary service stop still exits cleanly without a restart.
+
+Qt, GTK, overlay, Flow and Rust profiles now agree on absolute XDG base paths;
+empty and relative XDG values use the standard defaults. Existing configuration
+is not moved. Keep the GUI and user-service environment consistent when choosing
+custom XDG paths. The source pin carries only the shared XDG commit, not the
+later screenshot/file-manager changes or Flatpak-specific code.
 
 ## Hardware access on Bazzite
 

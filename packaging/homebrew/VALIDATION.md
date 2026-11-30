@@ -1,5 +1,36 @@
 # Linux Homebrew validation
 
+## Revision 3 development checks (2026-11-29)
+
+Local-only follow-up: preserves crash signals through the supervisor and pins
+the formula to the published shared XDG source commit `ea773d5`, with the Rust
+profile-path correction included as an inline patch. No installed package,
+service, desktop registration or user preferences were changed for these checks.
+
+- Five integration tests passed in the existing Fedora development container
+  using fake daemon/helper processes and a private session bus. The new crash
+  test observes SIGKILL termination of the wrapper after helper/socket cleanup;
+  the existing test verifies a requested stop exits cleanly. No real mouse or
+  input injector is started, and this does not simulate systemd itself.
+- The formula source archive was downloaded, its SHA-256 recorded in the
+  formula, and the inline Rust patch applied and compared with the shared fix.
+  GNU patch accepted the inline patch in a dry-run check as well.
+- 71 targeted tests passed against that extracted source with temporary HOME
+  and XDG roots, a private bus and Qt's offscreen backend. They cover XDG,
+  Flow paths, profiles, app discovery, settings startup/defaults and QML smoke.
+  These run against source before the formula's installation-time adaptations.
+- Two Rust XDG tests and `cargo clippy --all-targets` passed on the identical
+  shared Rust source. Ruby syntax and `git diff --check` passed.
+- Whole-daemon formatting checks report pre-existing differences in the same
+  44 files on upstream master; unrelated formatting was left untouched.
+
+Revision 3 has not been installed or upgraded on the desktop. A full Homebrew
+build, formula audit, bottle build and live systemd restart test remain unrun
+for this revision. The earlier installed-package results below apply only to
+the revisions they identify.
+
+## Earlier installed-package validation
+
 Validated 2026-11-29 on Bazzite 45, KDE Wayland, with an MX Master 4 over a
 Bolt receiver. Homebrew 7.0.15 supplied Python 3.15 and Qt 6.12. The formula
 builds upstream b6fb1741577863e6ba53135c98224aaafe3df902 as 0.4.5-beta.7_1.
