@@ -15,6 +15,7 @@ jobs:
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_AUTOREMOVE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022
@@ -48,12 +49,17 @@ jobs:
       - name: Bottle and reinstall
         run: |
           brew bottle --json zany130/juhradial-dev/juhradial-mx
+          # Homebrew may include a rebuild number: .bottle.1.tar.gz.
+          shopt -s failglob
+          bottles=(./juhradial-mx--*.bottle*.tar.gz)
+          test "${#bottles[@]}" -eq 1
           brew uninstall juhradial-mx
-          brew install ./juhradial-mx--*.bottle.tar.gz
+          brew install "${bottles[0]}"
           brew test zany130/juhradial-dev/juhradial-mx
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
         with:
           name: homebrew-bottle
           path: |
-            *.bottle.tar.gz
+            *.bottle*.tar.gz
             *.bottle.json
