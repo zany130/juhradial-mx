@@ -6,17 +6,7 @@ name: Flatpak
 
 on:
   push:
-    branches: [main, master]
-    paths:
-      - 'packaging/org.juhlabs.JuhRadialMX.yaml'
-      - 'packaging/cargo-sources.json'
-      - 'packaging/flatpak/**'
-      - 'packaging/flatpak-*.py'
-      - 'packaging/python-sources.json'
-      - 'packaging/desktop-tools.json'
-      - 'packaging/udev/**'
-      - 'daemon/Cargo.lock'
-      - '.github/workflows/flatpak.yml'
+    branches: [main, master, integration/all-packages]
   pull_request:
     paths:
       - 'packaging/org.juhlabs.JuhRadialMX.yaml'
@@ -26,7 +16,11 @@ on:
       - 'packaging/python-sources.json'
       - 'packaging/desktop-tools.json'
       - 'packaging/udev/**'
-      - 'daemon/Cargo.lock'
+      - 'daemon/**'
+      - 'crates/**'
+      - 'overlay/**'
+      - 'settings-qt/**'
+      - 'assets/**'
       - '.github/workflows/flatpak.yml'
   workflow_dispatch:
 

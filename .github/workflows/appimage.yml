@@ -1,7 +1,7 @@
 name: AppImage packaging
 on:
   push:
-    branches: [master, appimage, 'review/appimage-*']
+    branches: [master, appimage, 'review/appimage-*', 'integration/all-packages']
     # Dedicated packaging branches must validate every push, including merges.
   pull_request:
     paths: ['daemon/**', 'crates/**', 'overlay/**', 'settings-qt/**', 'assets/**', 'packaging/appimage/**', 'packaging/native_input.py', 'tests/**', '.github/workflows/appimage.yml']

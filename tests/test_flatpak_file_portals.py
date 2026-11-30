@@ -59,6 +59,8 @@ class FilePortalsTest(unittest.TestCase):
  @classmethod
  def tearDownClass(cls):
   for reg in cls.reg:cls.bus.unregister_object(reg)
+  cls.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                    "ReleaseName", GLib.Variant("(s)", ("org.freedesktop.portal.Desktop",)), None, 0, 2000, None)
   cls.tmp.cleanup()
 
 if __name__=='__main__':unittest.main()

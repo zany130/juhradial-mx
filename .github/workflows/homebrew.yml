@@ -1,10 +1,10 @@
 name: Homebrew packaging
 on:
   push:
-    branches: [master, homebrew, 'review/homebrew-*']
-    paths: ['Formula/**', 'packaging/homebrew/**', 'packaging/native_input.py', 'tests/test_native_input.py', '.github/workflows/homebrew.yml']
+    branches: [master, homebrew, 'review/homebrew-*', 'integration/all-packages']
+    paths: ['daemon/**', 'crates/**', 'overlay/**', 'settings-qt/**', 'assets/**', 'Formula/**', 'packaging/homebrew/**', 'packaging/native_input.py', 'tests/test_native_input.py', '.github/workflows/homebrew.yml']
   pull_request:
-    paths: ['Formula/**', 'packaging/homebrew/**', 'packaging/native_input.py', 'tests/test_native_input.py', '.github/workflows/homebrew.yml']
+    paths: ['daemon/**', 'crates/**', 'overlay/**', 'settings-qt/**', 'assets/**', 'Formula/**', 'packaging/homebrew/**', 'packaging/native_input.py', 'tests/test_native_input.py', '.github/workflows/homebrew.yml']
   workflow_dispatch:
 permissions:
   contents: read

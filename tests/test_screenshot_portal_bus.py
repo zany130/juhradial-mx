@@ -95,6 +95,9 @@ class ScreenshotPortalTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.bus.unregister_object(cls.registration)
+        cls.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus",
+            "org.freedesktop.DBus", "ReleaseName",
+            GLib.Variant("(s)", ("org.freedesktop.portal.Desktop",)), None, 0, 2000, None)
 
 
 if __name__ == '__main__':
