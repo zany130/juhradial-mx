@@ -59,7 +59,7 @@ class ConfigManager:
             "smartshift_threshold": 50,
             "mode": "smartshift",
         },
-        "app": {"start_at_login": True, "show_tray_icon": True},
+        "app": {"start_at_login": not bool(os.environ.get("JUHRADIAL_HOMEBREW")), "show_tray_icon": True},
         "device_mode": "auto",
         "radial": {
             "minimal_mode": False,

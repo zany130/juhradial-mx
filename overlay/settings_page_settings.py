@@ -8,6 +8,7 @@ SPDX-License-Identifier: GPL-3.0
 """
 
 import json
+import sys
 import logging
 import math
 import os
@@ -606,7 +607,7 @@ class SettingsPage(Gtk.ScrolledWindow):
             )
             overlay_path = Path(__file__).parent / "juhradial-overlay.py"
             subprocess.Popen(
-                ["python3", str(overlay_path)],
+                [sys.executable, str(overlay_path)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )

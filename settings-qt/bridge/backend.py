@@ -877,7 +877,7 @@ DEFAULT_CONFIG = {
     "thumbwheel": {"mode": "off", "invert": False, "speed": 1, "threshold": 4},
     "buttons": {k: d for (k, _l, d) in BUTTON_SLOTS},
     # Start at Login defaults on (the installer writes the autostart entry).
-    "app": {"start_at_login": not bool((os.environ.get("JUHRADIAL_APPIMAGE") or os.environ.get("FLATPAK_ID"))), "show_tray_icon": True, "suggest_profiles": True,
+    "app": {"start_at_login": not any(os.environ.get(name) for name in ("JUHRADIAL_APPIMAGE", "FLATPAK_ID", "JUHRADIAL_HOMEBREW")), "show_tray_icon": True, "suggest_profiles": True,
             "check_updates": True},
     # wheel "" is the overlay no-op (falsy in _config_wheel_key), so a merged
     # default never overrides the theme-derived wheel for existing users.
