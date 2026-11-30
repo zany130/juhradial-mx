@@ -74,4 +74,14 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    result = main()
+    # main() has already reaped the input helper and removed our socket.
+    # Preserve a daemon crash as a signal, so the user unit's
+    # Restart=on-abnormal still works with this supervisor as its main process.
+    # sys.exit(-signal) would instead turn it into an ordinary exit status.
+    if result < 0:
+        signum = -result
+        if signum not in (signal.SIGKILL, signal.SIGSTOP):
+            signal.signal(signum, signal.SIG_DFL)
+        os.kill(os.getpid(), signum)
+    sys.exit(result)

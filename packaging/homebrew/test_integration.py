@@ -65,6 +65,31 @@ class OverlayTest(unittest.TestCase):
 
 
 class LifecycleTest(unittest.TestCase):
+    def test_daemon_crash_preserves_signal_and_cleans_helper(self):
+        if os.environ.get('JUH_TEST_PRIVATE_BUS') != '1':
+            self.skipTest('Requires explicit private bus')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            helper = root / 'helper'
+            helper.write_text('#!' + sys.executable + '\nimport os,socket,time\n'
+                's=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)\n'
+                's.bind(os.environ["YDOTOOL_SOCKET"])\n'
+                'open(os.environ["PIDFILE"],"w").write(str(os.getpid()))\n'
+                'time.sleep(60)\n')
+            helper.chmod(0o755)
+            daemon = root / 'daemon'
+            daemon.write_text('#!' + sys.executable + '\nimport os,signal\n'
+                'os.kill(os.getpid(), signal.SIGKILL)\n')
+            daemon.chmod(0o755)
+            env = dict(os.environ, XDG_RUNTIME_DIR=tmp,
+                       YDOTOOL_SOCKET=str(root / 'input.sock'), PIDFILE=str(root / 'pid'))
+            result = subprocess.run([sys.executable, str(HERE / 'daemon-session.py'),
+                                     str(daemon), str(helper)], env=env, timeout=10)
+            self.assertEqual(result.returncode, -signal.SIGKILL)
+            self.assertFalse((root / 'input.sock').exists())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int((root / 'pid').read_text()), 0)
+
     def test_stop_reaps_children_and_duplicate_is_rejected(self):
         if os.environ.get('JUH_TEST_PRIVATE_BUS') != '1':
             self.skipTest('Requires explicit private bus')
