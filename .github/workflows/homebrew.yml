@@ -28,6 +28,8 @@ jobs:
           brew tap --custom-remote zany130/juhradial-dev "$GITHUB_WORKSPACE"
           # Trust only the four formulas this job intentionally builds.
           brew trust --formula zany130/juhradial-dev/juhradial-mx zany130/juhradial-dev/gtk4-layer-shell zany130/juhradial-dev/playerctl zany130/juhradial-dev/ydotool
+          # These tap-local dependencies have no published bottles yet.
+          brew install --build-bottle zany130/juhradial-dev/gtk4-layer-shell zany130/juhradial-dev/playerctl zany130/juhradial-dev/ydotool
           brew install --build-bottle zany130/juhradial-dev/juhradial-mx
           brew test zany130/juhradial-dev/juhradial-mx
           brew linkage --test zany130/juhradial-dev/juhradial-mx
