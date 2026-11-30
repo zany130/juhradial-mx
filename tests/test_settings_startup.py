@@ -266,6 +266,7 @@ def _open_settings_harness(monkeypatch):
     namespace: dict[str, object] = {
         "__file__": str(OVERLAY_ACTIONS_PATH),
         "os": os,
+        "sys": SimpleNamespace(executable="/bundle with spaces/bin/python3"),
         "subprocess": fake_subprocess,
     }
     exec(compile(ast.Module(body=functions, type_ignores=[]), "<overlay-actions>", "exec"), namespace)
@@ -283,7 +284,7 @@ def test_kde_settings_launch_activates_without_process_checks(monkeypatch):
     assert fake_subprocess.run_calls == []
     assert len(fake_subprocess.popen_calls) == 1
     popen_args, popen_kwargs = fake_subprocess.popen_calls[0]
-    assert popen_args[0][0] == "python3"
+    assert popen_args[0][0] == "/bundle with spaces/bin/python3"
     assert popen_args[0][1].endswith("settings_dashboard.py")
     assert popen_kwargs == {
         "stdout": fake_subprocess.DEVNULL,
@@ -305,7 +306,7 @@ def test_settings_launch_prefers_the_qt_app_when_available(monkeypatch):
     assert fake_subprocess.run_calls == []
     assert len(fake_subprocess.popen_calls) == 1
     popen_args, popen_kwargs = fake_subprocess.popen_calls[0]
-    assert popen_args[0] == ["python3", qt_main]
+    assert popen_args[0] == ["/bundle with spaces/bin/python3", qt_main]
     assert popen_kwargs == {
         "stdout": fake_subprocess.DEVNULL,
         "stderr": fake_subprocess.DEVNULL,
@@ -344,6 +345,7 @@ def test_settings_qt_script_needs_the_launchers_qt_version(monkeypatch):
     # A new enough Qt is not enough: the launcher's check has to pass too
     # (Debian-family systems package every QML module on its own).
     (args, _kwargs), = _fake.run_calls[-1:]
+    assert args[0][0] == "/bundle with spaces/bin/python3"
     assert args[0][-1].endswith("settings-qt/bridge/compat.py")
     monkeypatch.setattr(_fake, "run", lambda *a, **k: SimpleNamespace(returncode=1))
     assert settings_qt_script() is None

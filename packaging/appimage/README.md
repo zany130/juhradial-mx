@@ -26,7 +26,12 @@ python3 packaging/appimage/build-appdir.py \
 ARCH=x86_64 appimagetool /absolute/path/to/JuhRadialMX.AppDir /absolute/path/to/JuhRadialMX.AppImage
 ```
 
-The AppDir builder refuses to overwrite an unrecognized directory. It bundles
+The AppDir builder always assembles in a fresh temporary sibling directory and
+publishes the requested output only after successful assembly. It refuses every
+existing output path, including a previously marked AppDir or a symlink. Use a
+new output name for each build; old artifacts remain untouched and failed
+assembly removes only its own temporary files. This prevents deleted modules or
+old shared libraries from leaking into the next build. It bundles
 the needed ELF dependency closure and patches relative RUNPATHs, instead of
 exporting its libraries via `LD_LIBRARY_PATH` to host programs. Qt plugins/QML
 and GI typelibs are resolved inside the bundle. Internal settings launches use
@@ -73,8 +78,38 @@ This should print `False`. The AppImage is unsandboxed and can use host commands
 files, networking and D-Bus services available to your account. The radial
 overlay still uses XWayland on KDE; packaging does not change that design.
 
-XDG configuration-path fixes are also present independently on the Flatpak
-branch; they are shared application fixes, not a dependency between branches.
+XDG configuration-path fixes are shared with `feature/xdg-portals`, including
+GTK settings, Flow, icon lookup and invalid-value handling. The daemon's profile
+path now uses the same resolver as its configuration file. The supervisor passes
+the validated configuration base to its children. No portal or Flatpak launcher
+changes are required for these fixes.
+
+## Isolated packaging checks
+
+```sh
+python3 tests/test_appimage_builder.py
+cargo test --locked --manifest-path daemon/Cargo.toml --test xdg_paths
+```
+
+The staging tests cover complete publication, failure cleanup, pre-existing
+payloads, symlinks and competing output creation. They do not build an AppImage
+or establish cross-distribution compatibility. Fresh staging is only one part
+of reproducibility: dependency provisioning, pinned build tools/runtime and a
+lower glibc baseline remain release-build work.
+
+Local follow-up validation (2026-11-29): 77 targeted Python tests passed in the
+existing Fedora development container, with temporary HOME/XDG roots, a private
+bus and Qt offscreen. This includes six staging/assembler tests, shared XDG and
+Flow paths, application profiles, settings startup/defaults and QML smoke. The
+assembler fixture checks generated Python syntax, desktop metadata and package
+copy precedence without claiming to contain real Qt/ELF dependencies. Two Rust
+XDG tests and all-target Clippy passed on the shared Rust source. Repository-wide
+format checks find the same 44 pre-existing files on upstream master; new Rust
+test formatting and diff whitespace checks passed.
+
+No complete AppImage was rebuilt for this follow-up, and no installed app,
+desktop service or device configuration was changed. The earlier artifact
+validation below remains specific to that earlier build.
 
 ## Recovery validation (2026-11-28)
 

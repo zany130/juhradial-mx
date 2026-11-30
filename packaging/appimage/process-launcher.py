@@ -9,10 +9,13 @@ import subprocess
 import sys
 import time
 
+from config_paths import CONFIG_DIR
+
 APP_ROOT = Path(os.environ['APPDIR']) / 'usr'
 BASE = APP_ROOT / 'share/juhradial'
 runtime = Path(os.environ['XDG_RUNTIME_DIR']) / 'juhradial-appimage'
-os.environ.setdefault('XDG_CONFIG_HOME', str(Path.home() / '.config'))
+# Keep explicit daemon --config and every child on the same validated base.
+os.environ['XDG_CONFIG_HOME'] = str(CONFIG_DIR.parent)
 runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
 # KWin needs a host-visible script path; the app runtime is already shared.
 os.environ['TMPDIR'] = str(runtime)
