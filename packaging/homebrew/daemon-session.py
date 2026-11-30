@@ -5,7 +5,10 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
-import time
+
+# Source checkout and installed support directory both expose the shared helper.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from native_input import InputHelper
 
 
 def main():
@@ -28,9 +31,9 @@ def main():
         None, 0, 2000, None).unpack()[0]
     if owned:
         raise SystemExit('Another JuhRadial daemon is running; stop that installation first')
-    socket = Path(os.environ.setdefault('YDOTOOL_SOCKET', str(Path(runtime) / 'juhradial-ydotool.sock')))
+    injector = InputHelper(helper, Path(runtime) / 'juhradial-homebrew',
+                           os.environ.get('YDOTOOL_SOCKET'))
     children = []
-    owned_socket = None
     stopping = False
 
     def stop(*_):
@@ -43,17 +46,7 @@ def main():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        if not socket.exists():
-            injector = subprocess.Popen([helper, '--socket-path=' + str(socket), '--socket-perm=0600'])
-            children.append(injector)
-            for _ in range(100):
-                if socket.exists() or injector.poll() is not None or stopping:
-                    break
-                time.sleep(.02)
-            if socket.exists() and injector.poll() is None:
-                owned_socket = socket
-            else:
-                print('Input helper unavailable; check /dev/uinput access. Keyboard/mouse injection may fail.', file=sys.stderr)
+        injector.start()
         if stopping:
             return 0
         daemon = subprocess.Popen([binary, *arguments])
@@ -68,8 +61,7 @@ def main():
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
-        if owned_socket is not None:
-            owned_socket.unlink(missing_ok=True)
+        injector.close()
         os.close(lock)
 
 

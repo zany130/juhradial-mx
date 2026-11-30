@@ -1,0 +1,47 @@
+name: Homebrew packaging
+on:
+  push:
+    branches: [master, homebrew, 'review/homebrew-*']
+    paths: ['Formula/**', 'packaging/homebrew/**', 'packaging/native_input.py', 'tests/test_native_input.py', '.github/workflows/homebrew.yml']
+  pull_request:
+    paths: ['Formula/**', 'packaging/homebrew/**', 'packaging/native_input.py', 'tests/test_native_input.py', '.github/workflows/homebrew.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bottle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022
+      - name: Verify support lock and formula syntax
+        run: |
+          python3 packaging/homebrew/lock-support.py --check
+          ruby -c Formula/juhradial-mx.rb
+          python3 tests/test_native_input.py
+      - name: Build from this tap without starting services
+        run: |
+          brew tap --custom-remote zany130/juhradial-dev "$GITHUB_WORKSPACE"
+          brew install --build-bottle zany130/juhradial-dev/juhradial-mx
+          brew test zany130/juhradial-dev/juhradial-mx
+          brew linkage --test zany130/juhradial-dev/juhradial-mx
+          brew audit --strict zany130/juhradial-dev/juhradial-mx
+      - name: Private-bus lifecycle tests
+        run: |
+          dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 juhradial-python packaging/homebrew/test_integration.py
+      - name: Bottle and reinstall
+        run: |
+          brew bottle --json zany130/juhradial-dev/juhradial-mx
+          brew uninstall juhradial-mx
+          brew install ./juhradial-mx--*.bottle.tar.gz
+          brew test zany130/juhradial-dev/juhradial-mx
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: homebrew-bottle
+          path: |
+            *.bottle.tar.gz
+            *.bottle.json

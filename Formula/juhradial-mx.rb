@@ -1,3 +1,5 @@
+require "digest"
+
 class JuhradialMx < Formula
   include Language::Python::Virtualenv
 
@@ -7,7 +9,7 @@ class JuhradialMx < Formula
   version "0.4.5-beta.7"
   sha256 "9b3d5c5f5a111ba5b97bce757df9fc339c8f3b47f97f5b4c8a574fe240cfa58a"
   license "GPL-3.0-or-later"
-  revision 3
+  revision 4
 
   depends_on "rust" => :build
   depends_on "certifi"
@@ -33,29 +35,44 @@ class JuhradialMx < Formula
   depends_on "zany130/juhradial-dev/playerctl"
   depends_on "zany130/juhradial-dev/ydotool"
 
+  resource "setuptools" do
+    url "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl"
+    sha256 "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"
+  end
+
+  resource "poetry-core" do
+    url "https://files.pythonhosted.org/packages/b7/25/7ed0a2ea4fe12f7fd0394387b5debbcd6fdbd06e5ac9daab96ba11471da8/poetry_core-2.5.0-py3-none-any.whl"
+    sha256 "98ee465b66f7e14bb9fbe68fb5e00d0cff184f036993ec94610ae4b5612f3add"
+  end
+
+  resource "cython" do
+    url "https://files.pythonhosted.org/packages/27/c1/b51acd1bb1f807c6a8b7ac3b2f1cd9b65bdea8a54daa4423e4bd4060c66d/cython-3.3.2-py3-none-any.whl"
+    sha256 "93ebae3f7d1cd0ce5e49cdc8df2e83c54596fe2f1971767738efb78f43e4032b"
+  end
+
   resource "charset-normalizer" do
-    url "https://files.pythonhosted.org/packages/c2/c3/cae6d3bdefd96a941ffc247c714ac4babc488a69012e11c058f6c17c6c47/charset_normalizer-3.5.3.tar.gz"
-    sha256 "a250888753faa289e2997962fbb17c4960cbdb58575533ca6fceee68c224bdff"
+    url "https://files.pythonhosted.org/packages/d2/0d/07ab8eb9b7015274353eac2add4067bde1ab1b51912bbae505392905eedd/charset_normalizer-3.5.3-py3-none-any.whl"
+    sha256 "96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132"
   end
 
   resource "idna" do
-    url "https://files.pythonhosted.org/packages/f5/08/8eea9d4b8302028f3abb2c0813953f7aec26d33b7a8960ed760e65ff29fa/idna-3.20.tar.gz"
-    sha256 "a7db850025b95ded1eae8a46181a1a6c56c92c96f0e2b005d9ff8dc0210cab44"
+    url "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl"
+    sha256 "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
   end
 
   resource "urllib3" do
-    url "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz"
-    sha256 "63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63"
+    url "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl"
+    sha256 "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
   end
 
   resource "requests" do
-    url "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz"
-    sha256 "f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed"
+    url "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl"
+    sha256 "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
   end
 
   resource "ifaddr" do
-    url "https://files.pythonhosted.org/packages/e8/ac/fb4c578f4a3256561548cd825646680edcadb9440f3f68add95ade1eb791/ifaddr-0.2.0.tar.gz"
-    sha256 "cc0cbfcaabf765d44595825fb96a99bb12c79716b73b44330ea38ee2b0c4aed4"
+    url "https://files.pythonhosted.org/packages/9c/1f/19ebc343cc71a7ffa78f17018535adc5cbdd87afb31d7c34874680148b32/ifaddr-0.2.0-py3-none-any.whl"
+    sha256 "085e0305cfe6f16ab12d72e2024030f5d52674afad6911bb1eee207177b8a748"
   end
 
   resource "zeroconf" do
@@ -66,6 +83,15 @@ class JuhradialMx < Formula
   # Shared XDG source revision; keep the small Rust follow-up inline until upstreamed.
   patch :DATA
 
+  SUPPORT_SHA256 = {
+    "packaging/native_input.py" => "ae2770c3dfa8713fbf343f59131389cb512144e5ac05837a6f3019a1cd93a2df",
+    "packaging/homebrew/daemon-session.py" => "ba5dfe4802f32ea2417c6609af12306878a8605a057ddc61f9eb7560e7b3fd26",
+    "packaging/homebrew/desktop.py" => "8406092090e94cebb35b3518cfac2a95ed9214d2296e6025ef3c0f1278f2a8a9",
+    "packaging/homebrew/overlay.sh" => "97a81c426603bc196b6e5b771bb1d8a2ad70d6b73cc7475a7302037b178fd3ce",
+    "packaging/homebrew/settings.sh" => "4099b3ab0c78ac0477fb74e2f6242c8e182e091a3fbea32f9eb58ae2b1ad5983",
+    "packaging/homebrew/check-runtime.py" => "7b820165d8af69449a35dd978141d8e1526281796bb4d0b2e8df14ad7875d478",
+  }.freeze
+
   def install
     ENV["CARGO_BUILD_JOBS"] = "4"
     system "cargo", "install", *std_cargo_args(path: "daemon", root: libexec)
@@ -74,7 +100,8 @@ class JuhradialMx < Formula
 
     venv = virtualenv_create(libexec, "python3.15", system_site_packages: false)
     ENV["SKIP_CYTHON"] = "1" # Zeroconf's supported pure-Python implementation.
-    resources.each { |resource| venv.pip_install resource }
+    ENV["PIP_NO_INDEX"] = "1"
+    resources.each { |resource| venv.pip_install resource, build_isolation: false }
 
     app = libexec/"share/juhradial"
     app.install Dir["overlay/*.py"], "overlay/flow", "overlay/locales", "assets"
@@ -82,7 +109,13 @@ class JuhradialMx < Formula
     cp_r app/"settings-qt/assets/wheels", app/"assets/wheels"
     (app/"scripts").install "scripts/juhradial-mx.sh"
     (app/"homebrew").mkpath
-    cp_r (tap.path/"packaging/homebrew").children, app/"homebrew"
+    # A support edit without updating this formula fails rather than silently
+    # changing an existing version's installed payload.
+    SUPPORT_SHA256.each do |relative, digest|
+      source = tap.path/relative
+      odie "Support checksum mismatch: #{relative}" unless Digest::SHA256.file(source).hexdigest == digest
+      cp source, app/"homebrew"/source.basename
+    end
 
     # Internal UI launches need the formula's interpreter, not the host Python.
     inreplace app/"overlay_actions.py" do |s|
@@ -104,7 +137,7 @@ class JuhradialMx < Formula
       export PYTHONNOUSERSITE=1
       unset PYTHONHOME PYTHONPATH QT_PLUGIN_PATH QML2_IMPORT_PATH GI_TYPELIB_PATH
       export PATH="#{opt_bin}:#{HOMEBREW_PREFIX}/bin:$PATH"
-      export YDOTOOL_SOCKET="${YDOTOOL_SOCKET:-${XDG_RUNTIME_DIR}/juhradial-ydotool.sock}"
+      export YDOTOOL_SOCKET="${YDOTOOL_SOCKET:-${XDG_RUNTIME_DIR}/juhradial-homebrew/input.sock}"
     SH
     python = "#{libexec}/bin/python3.15 -s"
     helper = formula_opt_bin("zany130/juhradial-dev/ydotool")/"ydotoold"

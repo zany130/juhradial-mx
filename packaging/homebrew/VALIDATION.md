@@ -1,5 +1,19 @@
 # Linux Homebrew validation
 
+## Revision 4 development checks (2026-11-30)
+
+- Five private-bus lifecycle tests and four shared socket-safety tests passed.
+- Formula syntax, support checksum verification and workflow YAML parsing passed.
+- All declared Python resources were downloaded and checksum-verified. In a
+  project-local Python 3.15 virtualenv, pinned wheel resources installed with
+  no dependency resolution and Zeroconf built/imported with SKIP_CYTHON=1,
+  PIP_NO_INDEX=1 and build isolation disabled. No host packages were installed.
+- CI now builds/tests/audits/checks linkage, bottles and reinstalls. This new
+  workflow and a complete revision-4 Homebrew bottle have not run yet. Local
+  Python resource verification does not substitute for that formula build.
+- No current installed application, user service, desktop entry or device
+  permission was changed. Earlier live results below remain version-specific.
+
 ## Revision 3 development checks (2026-11-29)
 
 Local-only follow-up: preserves crash signals through the supervisor and pins

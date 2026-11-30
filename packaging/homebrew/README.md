@@ -2,7 +2,7 @@
 
 This packaging branch is based directly on upstream master, independently of
 the other packaging experiments. It is a **formula**, not an installer wrapper
-or binary application bundle. Revision 3 builds the checksummed shared XDG
+or binary application bundle. Revision 4 builds the checksummed shared XDG
 source commit `ea773d51110c4bf56595a271b97ab750c0e2adf3` from the fork, plus an
 inline Rust profile-path correction, using its Cargo lockfile. The GUI/overlay are installed from that same
 source. No files are installed into `/usr`, `/etc`, or the boot image.
@@ -139,10 +139,11 @@ Verified against actual Homebrew metadata, not Fedora package names:
   by Homebrew. A private virtualenv excludes user site-packages and links only
   the Python bindings from declared Homebrew dependencies.
 - Requests, Zeroconf and their missing Python runtime dependencies are declared
-  as checksummed source resources. Homebrew's virtualenv helper installs them
-  without resolving undeclared runtime dependencies. Standard isolated Python
-  build backends are still downloaded during builds; this is not an offline or
-  bit-for-bit reproducible build. Zeroconf uses its supported pure-Python mode.
+  as checksummed resources. Pure Python wheels also pin setuptools, poetry-core
+  and Cython. Resource installation disables build isolation and package-index
+  access, so Zeroconf builds in its supported pure-Python mode using those
+  declared backends. Homebrew dependency versions still follow the tap/core
+  state; this is not a claim of bit-for-bit reproducible bottles.
 - Homebrew/core lacked `ydotool`, `playerctl` and `gtk4-layer-shell` during this
   audit. This tap supplies small independent source formulae rather than copying
   host binaries or vendoring their libraries into the application.
@@ -213,3 +214,17 @@ References: [formula conventions](https://docs.brew.sh/Formula-Cookbook),
 [Python resources](https://docs.brew.sh/Language-Specific-Formulae),
 [acceptance policy](https://docs.brew.sh/Acceptable-Formulae),
 [AI policy](https://docs.brew.sh/Responsible-AI-Usage).
+
+## Packaging locks and CI
+
+Runtime support files are individually SHA-256 checked against the formula
+before installation. After intentionally editing one, bump the formula revision
+and run `python3 packaging/homebrew/lock-support.py`; CI checks the lock with
+`--check`. The shared `packaging/native_input.py` must stay identical across
+native packaging branches. The managed socket is now
+`$XDG_RUNTIME_DIR/juhradial-homebrew/input.sock`. Only a stale socket at that
+private path is recovered; live and custom endpoints are not deleted.
+
+The packaging workflow builds, tests, audits and checks linkage, exercises
+private-bus lifecycle tests, then bottles and reinstalls without starting a live
+service. Running the workflow remotely requires publishing these local changes.
