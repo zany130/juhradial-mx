@@ -14,7 +14,7 @@ def register(share, action):
         name = source_name if source_name.startswith('org.kde.') else source.stem + '-homebrew.desktop'
         target = directory / name
         ours = target.is_symlink() and target.readlink() == source
-        if action == 'remove':
+        if action == 'remove' or source_name == 'juhradial-mx.desktop':
             if ours:
                 target.unlink()
             continue

@@ -7,7 +7,7 @@ class JuhradialMx < Formula
   version "0.4.5-beta.7"
   sha256 "a47dbc058734ffb1095de7a149d84604481ba4f317156f1cb5f48770cf7c7741"
   license "GPL-3.0-or-later"
-  revision 1
+  revision 2
 
   depends_on "rust" => :build
   depends_on "certifi"
@@ -81,11 +81,6 @@ class JuhradialMx < Formula
     (app/"homebrew").mkpath
     cp_r (tap.path/"packaging/homebrew").children, app/"homebrew"
 
-    # Keep upstream launcher resolution/CLI/D-Bus guards; adapt only installed paths.
-    inreplace app/"scripts/juhradial-mx.sh" do |s|
-      s.gsub! "/usr/local/bin/juhradiald", (opt_bin/"juhradiald").to_s
-      s.gsub! "python3 ", "#{libexec}/bin/python3.15 "
-    end
     # Internal UI launches need the formula's interpreter, not the host Python.
     inreplace app/"overlay_actions.py" do |s|
       s.sub! "import os\n", "import os\nimport sys\n"
@@ -111,7 +106,7 @@ class JuhradialMx < Formula
     python = "#{libexec}/bin/python3.15 -s"
     helper = formula_opt_bin("zany130/juhradial-dev/ydotool")/"ydotoold"
     commands = {
-      "juhradial-mx"       => "/bin/bash #{app}/scripts/juhradial-mx.sh",
+      "juhradial-mx"       => "/bin/sh #{app}/homebrew/overlay.sh #{libexec}/bin/python3.15 #{app}",
       "juhradial-settings" => "/bin/sh #{app}/homebrew/settings.sh #{libexec}/bin/python3.15 #{app}",
       "juhradial-desktop"  => "#{python} #{app}/homebrew/desktop.py #{opt_share}",
       "juhradial-python"   => python,
@@ -130,6 +125,7 @@ class JuhradialMx < Formula
     inreplace share/"applications/juhradial-mx.desktop", "Exec=juhradial-mx", "Exec=#{opt_bin}/juhradial-mx"
     inreplace share/"applications/org.kde.juhradialmx.settings.desktop", "Exec=juhradial-settings",
 "Exec=#{opt_bin}/juhradial-settings"
+    (share/"applications/juhradial-mx.desktop").append_lines "NoDisplay=true"
     (share/"icons/hicolor/scalable/apps").mkpath
     cp app/"assets/juhradial-mx.svg", share/"icons/hicolor/scalable/apps"
     (share/"applications").glob("*.desktop").each do |desktop|

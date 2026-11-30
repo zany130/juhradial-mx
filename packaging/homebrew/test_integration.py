@@ -22,14 +22,46 @@ class DesktopTest(unittest.TestCase):
             share = Path(tmp) / 'brew share'
             desktop.register(share, 'install')
             desktop.register(share, 'install')
-            target = Path(tmp) / 'applications/juhradial-mx-homebrew.desktop'
-            self.assertEqual(target.readlink(), share / 'applications/juhradial-mx.desktop')
+            target = Path(tmp) / 'applications/org.kde.juhradialmx.settings.desktop'
+            self.assertEqual(target.readlink(), share / 'applications/org.kde.juhradialmx.settings.desktop')
             desktop.register(share, 'remove')
             target.write_text('user content')
             with self.assertRaises(SystemExit):
                 desktop.register(share, 'install')
             desktop.register(share, 'remove')
             self.assertEqual(target.read_text(), 'user content')
+
+
+    def test_upgrade_removes_only_our_old_menu_entry(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, XDG_DATA_HOME=tmp):
+            share = Path(tmp) / 'share'
+            target = Path(tmp) / 'applications/juhradial-mx-homebrew.desktop'
+            target.parent.mkdir()
+            target.symlink_to(share / 'applications/juhradial-mx.desktop')
+            desktop.register(share, 'install')
+            self.assertFalse(target.is_symlink())
+            target.write_text('foreign entry')
+            desktop.register(share, 'install')
+            self.assertEqual(target.read_text(), 'foreign entry')
+
+
+class OverlayTest(unittest.TestCase):
+    def test_overlay_and_cli_never_spawn_daemon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            python = root / 'python'
+            python.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            python.chmod(0o755)
+            pgrep = root / 'pgrep'
+            pgrep.write_text('#!/bin/sh\nexit 1\n')
+            pgrep.chmod(0o755)
+            env = dict(os.environ, PATH=tmp)
+            args = ['/bin/sh', str(HERE / 'overlay.sh'), str(python), tmp]
+            result = subprocess.run(args, env=env, capture_output=True, text=True, check=True)
+            self.assertIn(tmp + '/juhradial-overlay.py', result.stdout)
+            result = subprocess.run(args + ['dpi', '1200'], env=env, capture_output=True, text=True, check=True)
+            self.assertIn(tmp + '/settings-qt/bridge/ctl.py', result.stdout)
+            self.assertIn('1200', result.stdout)
 
 
 class LifecycleTest(unittest.TestCase):

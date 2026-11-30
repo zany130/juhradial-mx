@@ -30,7 +30,7 @@ before running this one; they share the same D-Bus names and physical mouse.
 
 ```sh
 juhradial-python "$(brew --prefix juhradial-mx)/libexec/share/juhradial/homebrew/check-runtime.py"
-juhradial-mx             # background daemon (if needed) and radial overlay
+juhradial-mx             # radial overlay only; daemon is managed by systemd
 juhradial-settings       # Qt settings
 juhradial-mx status      # upstream diagnostic CLI
 juhradial-mx doctor
@@ -48,8 +48,10 @@ existing session bus, KWin, Wayland and XWayland.
 juhradial-desktop install
 ```
 
-This opt-in command links clearly named Homebrew desktop entries into
-`$XDG_DATA_HOME/applications` (default `~/.local/share/applications`). It refuses
+This opt-in command registers one visible Homebrew settings entry in
+`$XDG_DATA_HOME/applications` (default `~/.local/share/applications`). It removes the old overlay menu link only when it belongs to this tap. The
+overlay desktop file is hidden from menus; its launcher remains available for
+login startup and terminal use. It refuses
 to overwrite unrelated files and uses stable `opt` paths for upgrades. The
 settings entry keeps its canonical desktop-file ID so KDE portals can identify
 the application; a pre-existing user entry of that name must be reviewed first. Icons use
@@ -61,7 +63,9 @@ log in again. Remove registration before uninstalling:
 juhradial-desktop remove
 ```
 
-The daemon can be managed with the existing upstream systemd user unit:
+The daemon is managed exclusively by the upstream systemd user unit. Neither
+menu entries nor the overlay launcher spawn it directly. For a temporary test,
+use `brew services run zany130/juhradial-dev/juhradial-mx`. For persistent startup:
 
 ```sh
 brew services start zany130/juhradial-dev/juhradial-mx
@@ -79,6 +83,7 @@ graphical-session target. KWin script files remain visible in the normal `/tmp`.
 `brew services start` enables the daemon at login. The **overlay** also needs
 Settings → Start at Login, which remains a separate, opt-in desktop autostart
 entry. Stopping the daemon service does not close the overlay or settings.
+The overlay waits for daemon signals and does not start or enable the service.
 Do not enable both the old package and Homebrew at login. New configurations
 start with login startup off; existing configurations are preserved.
 
