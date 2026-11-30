@@ -17,6 +17,7 @@ import logging
 import os
 import struct
 
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import (
     X25519PublicKey,
 )
@@ -449,7 +450,7 @@ def derive_marconi_key(our_private_key, their_public_bytes, salt=b'',
 
     # Combine salt with public keys (thekogans style)
     if our_public_bytes is None:
-        our_public_bytes = our_private_key.public_key().public_bytes_raw()
+        our_public_bytes = our_private_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     combined_salt = salt + our_public_bytes + their_public_bytes
 
     hkdf = HKDF(
