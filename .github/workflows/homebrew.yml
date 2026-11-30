@@ -54,6 +54,8 @@ jobs:
           bottles=(./juhradial-mx--*.bottle*.tar.gz)
           test "${#bottles[@]}" -eq 1
           brew uninstall juhradial-mx
+          # Uninstall revokes per-formula trust; restore it for the local bottle.
+          brew trust --formula zany130/juhradial-dev/juhradial-mx
           brew install "${bottles[0]}"
           brew test zany130/juhradial-dev/juhradial-mx
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
