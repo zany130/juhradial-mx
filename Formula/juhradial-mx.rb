@@ -199,7 +199,9 @@ class JuhradialMx < Formula
     output = shell_output("#{bin}/juhradial-python #{libexec}/share/juhradial/homebrew/check-runtime.py")
     assert_match "PyQt6.QtQml", output
     assert_match libexec.to_s, output
-    system bin/"juhradial-python", "-m", "compileall", "-q", libexec/"share/juhradial"
+    # Formula tests must not write bytecode into the installed keg.
+    system bin/"juhradial-python", "-X", "pycache_prefix=#{testpath}/pycache",
+           "-m", "compileall", "-q", libexec/"share/juhradial"
   end
 end
 
