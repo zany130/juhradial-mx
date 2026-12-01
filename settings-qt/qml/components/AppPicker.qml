@@ -136,10 +136,15 @@ B.Popup {
                 title: Backend.isFlatpak ? qsTr("Host application picking unavailable")
                       : pop._apps.length === 0 ? qsTr("No applications found") : qsTr("No match")
                 body: Backend.isFlatpak
-                      ? qsTr("This Flatpak cannot list or launch arbitrary host applications. Use a shortcut or a link instead.")
+                      ? qsTr("Host application picking is disabled in this Flatpak. You can use a shortcut or link, or explicitly configure a custom host command. Granting flatpak-spawn host access weakens sandbox security and is not recommended. It does not enable this picker.")
                       : pop._apps.length === 0
                       ? qsTr("The desktop menu database is empty or unreadable.")
                       : qsTr("Try another name, or the command it runs.")
+                PrimaryButton {
+                    visible: Backend.isFlatpak
+                    text: qsTr("Host commands and security")
+                    onClicked: Qt.openUrlExternally("https://github.com/zany130/juhradial-mx/blob/integration/all-packages/packaging/FLATPAK.md#optional-host-commands-not-recommended")
+                }
             }
         }
     }

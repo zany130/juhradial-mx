@@ -6230,6 +6230,19 @@ class Backend(QObject):
         on = bool(self.get("app.start_at_login", True))
         if not on:
             return {"ok": True, "text": ""}
+        if os.environ.get("JUHRADIAL_HOMEBREW"):
+            try:
+                enabled = subprocess.run(
+                    ["systemctl", "--user", "is-enabled", "juhradialmx-daemon.service"],
+                    capture_output=True, text=True, timeout=2, check=False)
+                daemon_enabled = enabled.returncode == 0 and enabled.stdout.strip() == "enabled"
+            except (OSError, subprocess.TimeoutExpired):
+                daemon_enabled = False
+            if not daemon_enabled:
+                return {"ok": False, "text": _(
+                    "Homebrew login startup needs its daemon service as well as the overlay entry. "
+                    "Run brew services start zany130/juhradial-dev/juhradial-mx, then use Repair "
+                    "to restore the overlay entry. Stop other installations first.")}
         if not AUTOSTART.exists():
             return {"ok": False, "text": _("The login entry is missing.")}
         exec_line = next((ln for ln in AUTOSTART.read_text(encoding="utf-8").splitlines()

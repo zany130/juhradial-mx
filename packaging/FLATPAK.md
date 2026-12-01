@@ -24,13 +24,59 @@ Behaviour that depends on the host compositor is unchanged: KWin scripting, GNOM
 
 ### Desktop actions without leaving the sandbox
 
-There is no `flatpak-spawn` and no `org.freedesktop.Flatpak` permission, so nothing runs on the host.
+By default the application does not invoke `flatpak-spawn --host` and has no
+`org.freedesktop.Flatpak` permission for arbitrary host commands. The optional
+override below changes that security model.
 
 - Screenshots use the Screenshot portal. "Files" opens the desktop file manager through `org.freedesktop.FileManager1.ShowFolders`, following PR #221. This grants no home/filesystem access or arbitrary host execution. The older chooser flow remains available as the explicitly named `portal_choose_folder.py` helper.
 - Login startup uses the Background portal; only the portal's confirmed answer changes the switch. It is off by default in the Flatpak.
 - Volume actions send media keys through the bundled `ydotool`, lock uses the `org.freedesktop.ScreenSaver` D-Bus call, media controls use the bundled `playerctl`.
-- Custom commands run inside the sandbox. Host programs (for example `hyprctl`, a calculator or an editor) are not reachable; the preset actions for them show a notification that says so. Commands saved by an earlier setup need to be reassigned.
+- Custom commands run inside the sandbox. By default, host programs (for example `hyprctl`, a calculator or an editor) are not reachable; the preset actions for them show a notification that says so. Commands saved by an earlier setup need to be reassigned.
 - The supervisor (`juhradial-mx`) accepts `--background`, `--restart-daemon`, `--restart-overlay` and `--quit`, talks to its running instance over a private socket, and refuses to start when a native JuhRadial installation owns the D-Bus name. `status`, `doctor`, `dpi`, `host`, `keypad-page` and `reload` go to `settings-qt/bridge/ctl.py`.
+
+## Optional host commands (not recommended)
+
+**Granting host-command access weakens sandbox security and is not recommended.**
+It allows this application, its plugins and any compromised code running inside it
+to execute arbitrary programs as your desktop user outside the sandbox, with
+access to that user's files and permissions. This is much broader than permission
+to launch one chosen application. Prefer desktop shortcuts, links, or the native
+AppImage/Homebrew packages if native application integration is required.
+
+The application picker is deliberately disabled in this Flatpak. An override does
+**not** populate or enable it. Advanced users can instead enter an explicit custom
+command after granting permission themselves. The application never grants this
+permission automatically, and it is not included in the manifest.
+
+From a host terminal, after closing this Flatpak:
+
+```sh
+flatpak override --user --talk-name=org.freedesktop.Flatpak org.juhlabs.JuhRadialMX
+```
+
+Restart the Flatpak, then set a custom command such as:
+
+```sh
+flatpak-spawn --host kcalc
+```
+
+The host program must be installed. Use the explicit `flatpak-spawn --host` prefix;
+existing application presets and commands are not automatically converted to host
+commands. This relies on `flatpak-spawn` being available in the runtime; permission
+alone does not install tools. No filesystem override or unfiltered session bus is
+needed for this mechanism.
+
+To revoke host-command access without resetting unrelated overrides, close the app
+and run this in a host terminal, then restart it:
+
+```sh
+flatpak override --user --no-talk-name=org.freedesktop.Flatpak org.juhlabs.JuhRadialMX
+```
+
+Saved host commands will then fail until removed or reassigned. See the official
+[Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html)
+for `flatpak-spawn --host` and `flatpak override`. The permissions below describe
+the default package, without this optional override.
 
 ## Sandbox permissions
 
