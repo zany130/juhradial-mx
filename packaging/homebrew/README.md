@@ -80,10 +80,10 @@ same name must be inspected before enabling this one; do not overwrite it.
 The unit retains upstream ordering/resource limits and does not pull in the
 graphical-session target. KWin script files remain visible in the normal `/tmp`.
 
-`brew services start` enables the daemon at login. The **overlay** also needs
-Settings → Start at Login, which remains a separate, opt-in desktop autostart
-entry. Stopping the daemon service does not close the overlay or settings.
-The overlay waits for daemon signals and does not start or enable the service.
+Settings → Start at Login runs `brew services start`, which enables the daemon
+for the next login, and writes the separate overlay autostart entry. The overlay
+launcher itself does not start or enable the service. Stopping the daemon
+service does not close the overlay or settings.
 Do not enable both the old package and Homebrew at login. New configurations
 start with login startup off; existing configurations are preserved.
 
@@ -109,17 +109,12 @@ and the overlay's desktop autostart entry. A saved `app.start_at_login: true` is
 not proof that either registration still exists. Removing another package or its
 shared startup entry can leave the setting enabled with nothing to start.
 
-With other JuhRadial installations stopped, enable the daemon using:
-
-```sh
-brew services start zany130/juhradial-dev/juhradial-mx
-juhradial-settings
-```
-
-In the **Homebrew** Settings window, enable **Start at Login** (or use **Repair**
-if it is already enabled). This restores the overlay entry. The startup health
-message also checks that the daemon service is enabled; Repair only repairs the
-overlay entry and does not run Homebrew or enable services for you.
+With other JuhRadial installations stopped, open Homebrew Settings and enable
+**Start at Login**, or use **Repair** when it is already enabled. That writes
+the overlay entry and runs `brew services start zany130/juhradial-dev/juhradial-mx`,
+which registers `juhradialmx-daemon.service` for the next login and starts it
+now. Turning Start at Login off removes the overlay entry and disables that
+service without stopping a daemon that is already running.
 
 Read-only checks:
 

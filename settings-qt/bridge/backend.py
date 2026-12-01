@@ -5110,6 +5110,36 @@ class Backend(QObject):
         """Close the settings window (the app has no tray of its own)."""
         QCoreApplication.quit()
 
+    @staticmethod
+    def _homebrew_service_argv(enabled):
+        """Login registration for the Homebrew daemon.
+
+        ``brew services start`` installs the user unit when it is absent, then
+        enables and starts it. Disabling leaves a daemon that is already
+        running alone; Stop is a separate action.
+        """
+        if enabled:
+            return ["brew", "services", "start", "zany130/juhradial-dev/juhradial-mx"]
+        return ["systemctl", "--user", "disable", "juhradialmx-daemon.service"]
+
+    def _sync_homebrew_service(self, enabled):
+        """Return an error string, or "" when Homebrew is not this install."""
+        if not os.environ.get("JUHRADIAL_HOMEBREW"):
+            return ""
+        try:
+            result = subprocess.run(
+                Backend._homebrew_service_argv(bool(enabled)),
+                capture_output=True, text=True, timeout=30, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return str(exc)
+        if result.returncode == 0:
+            return ""
+        detail = (result.stderr or result.stdout).strip()
+        if not enabled and ("does not exist" in detail or "not loaded" in detail):
+            return ""
+        lines = detail.splitlines()
+        return lines[-1] if lines else f"exit status {result.returncode}"
+
     @pyqtSlot(bool)
     def setStartAtLogin(self, on):
         if os.environ.get("FLATPAK_ID"):
@@ -5123,6 +5153,10 @@ class Backend(QObject):
                 AUTOSTART.unlink()
         except Exception as e:
             self.toast.emit(_("Autostart: {error}").format(error=e))
+            return
+        error = self._sync_homebrew_service(bool(on))
+        if error:
+            self.toast.emit(_("Daemon service: {error}").format(error=error))
 
     @pyqtProperty(bool, notify=configChanged)
     def autostartPending(self):
@@ -6262,9 +6296,8 @@ class Backend(QObject):
                 daemon_enabled = False
             if not daemon_enabled:
                 return {"ok": False, "text": _(
-                    "Homebrew login startup needs its daemon service as well as the overlay entry. "
-                    "Run brew services start zany130/juhradial-dev/juhradial-mx, then use Repair "
-                    "to restore the overlay entry. Stop other installations first.")}
+                    "The Homebrew daemon is not enabled for login. Use Repair to enable "
+                    "juhradialmx-daemon and restore the overlay entry. Stop other installations first.")}
         if not AUTOSTART.exists():
             return {"ok": False, "text": _("The login entry is missing.")}
         exec_line = next((ln for ln in AUTOSTART.read_text(encoding="utf-8").splitlines()
@@ -6281,9 +6314,15 @@ class Backend(QObject):
             return
         try:
             self._write_autostart(self._find_launcher())
-            self.notify(_("Login entry repaired"), "success")
         except OSError as e:
             self.notify(_("Autostart: {error}").format(error=e), "danger")
+            self.configChanged.emit()
+            return
+        error = self._sync_homebrew_service(True)
+        if error:
+            self.notify(_("Daemon service: {error}").format(error=error), "danger")
+        else:
+            self.notify(_("Login entry repaired"), "success")
         self.configChanged.emit()
 
     @pyqtProperty("QVariantMap", constant=True)
