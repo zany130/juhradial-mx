@@ -66,14 +66,20 @@ If the installer adds you to the `input` group, log out and back in once. Minima
 
 ### Other ways to install
 
+This `flatpak` branch is the older experimental prototype. Its packaging is superseded by PR #215 in the [combined branch](https://github.com/zany130/juhradial-mx/tree/integration/all-packages), which also includes AppImage, Homebrew and XDG/desktop PR #221. Use that branch for current combined testing.
+
+The upstream installer above and upstream release downloads below do not install this branch’s changes.
+
 | Path | How |
 |---|---|
 | **Debian / Ubuntu package** | Download the `.deb` from the [release](https://github.com/JuhLabs/juhradial-mx/releases), then `sudo apt install ./juhradial-mx_*.deb` |
 | **Fedora package** | Download the `.rpm` from the [release](https://github.com/JuhLabs/juhradial-mx/releases), then `sudo dnf install ./juhradial-mx-*.rpm` |
 | **Arch Linux** | Build [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) with `makepkg -si` (not on the AUR yet) |
 | **NixOS module** | Add the flake input, import `juhradial-mx.nixosModules.default` and set `services.juhradial-mx.enable = true;` |
-| **From source** | [Clone the repository](https://github.com/JuhLabs/juhradial-mx.git), build `daemon/` with Cargo, then run `scripts/juhradial-mx.sh` |
-| **Flatpak** | An experimental [manifest](packaging/org.juhlabs.JuhRadialMX.yaml); not published |
+| **From this branch’s source** | `git clone --branch flatpak https://github.com/zany130/juhradial-mx.git`, then build `daemon/` with Cargo and run `scripts/juhradial-mx.sh` from the checkout |
+| **Flatpak (legacy prototype)** | Build this branch using its [Flatpak guide](packaging/FLATPAK.md). For the replacement packaging and combined desktop fixes, use the [combined Flatpak guide](https://github.com/zany130/juhradial-mx/blob/integration/all-packages/packaging/FLATPAK.md); no Flathub release is provided here |
+
+Run only one JuhRadial installation at a time: close its overlay/settings and stop its daemon before switching formats. Packaging does not grant device access; consult the selected format’s guide before changing host permissions.
 
 The `.deb` and `.rpm` install the program, udev rules and user service, but not the per-user setup the installer does. After installing one, add yourself to the `input` group (`sudo usermod -aG input $USER`), log out and back in, run `systemctl --user enable --now juhradialmx-daemon`, then start `juhradial-mx`. GNOME needs the cursor helper extension, which only the one-line installer sets up, so GNOME users should prefer the installer. The [installation guide](https://juhlabs.github.io/juhradial-mx/installation/) covers requirements, manual setup per distro and NixOS.
 
