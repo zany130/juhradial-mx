@@ -67,8 +67,9 @@ class HomebrewLoginTest(unittest.TestCase):
                 patch.object(backend.subprocess, "run", return_value=result) as run:
             backend.Backend.setStartAtLogin(instance, True)
         self.assertEqual(
-            run.call_args.args[0],
-            ["brew", "services", "start", "zany130/juhradial-dev/juhradial-mx"])
+            [call.args[0] for call in run.call_args_list],
+            [["brew", "services", "start", "zany130/juhradial-dev/juhradial-mx"],
+             ["systemctl", "--user", "enable", "juhradialmx-daemon.service"]])
         self.assertEqual(entry.read_text(encoding="utf-8"), "/opt/juhradial-mx")
 
     def test_disabling_login_disables_the_service_without_stopping_it(self):
@@ -100,7 +101,8 @@ class HomebrewLoginTest(unittest.TestCase):
                 patch.object(backend.subprocess, "run", return_value=result) as run:
             backend.Backend.repairAutostart(instance)
         self.assertEqual(
-            run.call_args.args[0],
-            ["brew", "services", "start", "zany130/juhradial-dev/juhradial-mx"])
+            [call.args[0] for call in run.call_args_list],
+            [["brew", "services", "start", "zany130/juhradial-dev/juhradial-mx"],
+             ["systemctl", "--user", "enable", "juhradialmx-daemon.service"]])
         self.assertTrue(entry.is_file())
         self.assertIn("Login entry repaired", written[-1])

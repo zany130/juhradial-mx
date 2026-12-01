@@ -5111,34 +5111,38 @@ class Backend(QObject):
         QCoreApplication.quit()
 
     @staticmethod
-    def _homebrew_service_argv(enabled):
+    def _homebrew_service_commands(enabled):
         """Login registration for the Homebrew daemon.
 
-        ``brew services start`` installs the user unit when it is absent, then
-        enables and starts it. Disabling leaves a daemon that is already
-        running alone; Stop is a separate action.
+        ``brew services start`` installs and starts the unit, but it does not
+        enable an already-running service. ``systemctl enable`` registers the
+        next login either way. Disabling leaves a running daemon alone.
         """
         if enabled:
-            return ["brew", "services", "start", "zany130/juhradial-dev/juhradial-mx"]
-        return ["systemctl", "--user", "disable", "juhradialmx-daemon.service"]
+            return [
+                ["brew", "services", "start", "zany130/juhradial-dev/juhradial-mx"],
+                ["systemctl", "--user", "enable", "juhradialmx-daemon.service"],
+            ]
+        return [["systemctl", "--user", "disable", "juhradialmx-daemon.service"]]
 
     def _sync_homebrew_service(self, enabled):
         """Return an error string, or "" when Homebrew is not this install."""
         if not os.environ.get("JUHRADIAL_HOMEBREW"):
             return ""
-        try:
-            result = subprocess.run(
-                Backend._homebrew_service_argv(bool(enabled)),
-                capture_output=True, text=True, timeout=30, check=False)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            return str(exc)
-        if result.returncode == 0:
-            return ""
-        detail = (result.stderr or result.stdout).strip()
-        if not enabled and ("does not exist" in detail or "not loaded" in detail):
-            return ""
-        lines = detail.splitlines()
-        return lines[-1] if lines else f"exit status {result.returncode}"
+        for argv in Backend._homebrew_service_commands(bool(enabled)):
+            try:
+                result = subprocess.run(
+                    argv, capture_output=True, text=True, timeout=30, check=False)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                return str(exc)
+            if result.returncode == 0:
+                continue
+            detail = (result.stderr or result.stdout).strip()
+            if not enabled and ("does not exist" in detail or "not loaded" in detail):
+                continue
+            lines = detail.splitlines()
+            return lines[-1] if lines else f"exit status {result.returncode}"
+        return ""
 
     @pyqtSlot(bool)
     def setStartAtLogin(self, on):
