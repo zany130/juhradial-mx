@@ -103,6 +103,39 @@ is not moved. Keep the GUI and user-service environment consistent when choosing
 custom XDG paths. The source pin carries only the shared XDG commit, not the
 later screenshot/file-manager changes or Flatpak-specific code.
 
+## Troubleshooting login startup
+
+Homebrew startup has two independent parts: the daemon's systemd user service
+and the overlay's desktop autostart entry. A saved `app.start_at_login: true` is
+not proof that either registration still exists. Removing another package or its
+shared startup entry can leave the setting enabled with nothing to start.
+
+With other JuhRadial installations stopped, enable the daemon using:
+
+```sh
+brew services start zany130/juhradial-dev/juhradial-mx
+juhradial-settings
+```
+
+In the **Homebrew** Settings window, enable **Start at Login** (or use **Repair**
+if it is already enabled). This restores the overlay entry. The startup health
+message also checks that the daemon service is enabled; Repair only repairs the
+overlay entry and does not run Homebrew or enable services for you.
+
+Read-only checks:
+
+```sh
+systemctl --user is-enabled juhradialmx-daemon.service
+systemctl --user is-active juhradialmx-daemon.service
+cat "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/juhradial-mx.desktop"
+```
+
+Expect `enabled` and an `Exec` pointing to the Homebrew `opt` launcher. `brew
+services run` is temporary and does not enable future login startup. Close and
+relaunch overlay/settings after an upgrade. AppImage and Homebrew share the native
+configuration and autostart entry; Flatpak uses its own configuration and portal
+startup. Do not enable more than one format at login.
+
 ## Hardware access on Bazzite
 
 An unprivileged Homebrew package cannot grant itself access to Linux devices.
