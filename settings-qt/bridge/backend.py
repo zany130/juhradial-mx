@@ -4986,6 +4986,10 @@ class Backend(QObject):
     def isFlatpak(self):
         return bool(os.environ.get("FLATPAK_ID"))
 
+    @pyqtProperty(bool, notify=configChanged)
+    def hostApplicationAccess(self):
+        return getattr(self, "_host_application_access", False)
+
     # ---- installed applications ("Pick application" for slices and links) ----
     @staticmethod
     def _command_for_exec(exec_line):
@@ -5000,8 +5004,16 @@ class Backend(QObject):
         hidden entries and without Terminal=true ones, which open no window
         when launched from a slice. Sorted by name."""
         if os.environ.get("FLATPAK_ID"):
-            self.toast.emit(_("Host application picking is unavailable in this restricted Flatpak. Use a shortcut or open a link instead."))
-            return []
+            from bridge.host_applications import host_access_allowed, list_host_applications
+            self._host_application_access = host_access_allowed()
+            self.configChanged.emit()
+            if not self._host_application_access:
+                return []
+            try:
+                return list_host_applications()
+            except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+                self.toast.emit(_("Host application discovery: {error}").format(error=error))
+                return []
         try:
             from gi.repository import Gio
         except Exception:

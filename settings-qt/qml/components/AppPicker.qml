@@ -40,7 +40,7 @@ B.Popup {
 
     onAboutToShow: {
         _q = ""; search.text = ""
-        if (_apps.length === 0) _apps = Backend.listApplications()
+        if (Backend.isFlatpak || _apps.length === 0) _apps = Backend.listApplications()
         list.currentIndex = 0
         search.forceActiveFocus()
     }
@@ -75,6 +75,19 @@ B.Popup {
                 Keys.onReturnPressed: pop.choose(list.currentIndex)
                 Keys.onEnterPressed: pop.choose(list.currentIndex)
             }
+        }
+        Text {
+            visible: Backend.isFlatpak && Backend.hostApplicationAccess
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: qsTr("Host access is enabled. This weakens sandbox security and is not recommended.")
+            color: Theme.textMuted
+            font.family: Theme.fontUI; font.pixelSize: Theme.fsSmall
+        }
+        PrimaryButton {
+            visible: Backend.isFlatpak && Backend.hostApplicationAccess
+            text: qsTr("Host access and security")
+            onClicked: Qt.openUrlExternally("https://github.com/zany130/juhradial-mx/blob/integration/all-packages/packaging/FLATPAK.md#optional-host-commands-not-recommended")
         }
         ListView {
             id: list
@@ -133,10 +146,10 @@ B.Popup {
                 anchors.centerIn: parent
                 width: parent.width - 40
                 visible: pop._shown.length === 0
-                title: Backend.isFlatpak ? qsTr("Host application picking unavailable")
+                title: Backend.isFlatpak && !Backend.hostApplicationAccess ? qsTr("Host application picking unavailable")
                       : pop._apps.length === 0 ? qsTr("No applications found") : qsTr("No match")
-                body: Backend.isFlatpak
-                      ? qsTr("Host application picking is disabled in this Flatpak. You can use a shortcut or link, or explicitly configure a custom host command. Granting flatpak-spawn host access weakens sandbox security and is not recommended. It does not enable this picker.")
+                body: Backend.isFlatpak && !Backend.hostApplicationAccess
+                      ? qsTr("Granting flatpak-spawn host access enables this picker, but weakens sandbox security and is not recommended. See the instructions below, then restart the Flatpak. Shortcuts and links work without this permission.")
                       : pop._apps.length === 0
                       ? qsTr("The desktop menu database is empty or unreadable.")
                       : qsTr("Try another name, or the command it runs.")

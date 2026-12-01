@@ -43,10 +43,13 @@ access to that user's files and permissions. This is much broader than permissio
 to launch one chosen application. Prefer desktop shortcuts, links, or the native
 AppImage/Homebrew packages if native application integration is required.
 
-The application picker is deliberately disabled in this Flatpak. An override does
-**not** populate or enable it. Advanced users can instead enter an explicit custom
-command after granting permission themselves. The application never grants this
-permission automatically, and it is not included in the manifest.
+The picker checks host-command access whenever it opens. Without permission it
+shows instructions; after granting access and restarting the Flatpak it lists
+host desktop applications, including exported Flatpak applications. Selected
+entries launch explicitly through `flatpak-spawn --host gio launch`, preserving
+desktop-entry argument handling. The application never grants itself permission.
+Discovery requires Python 3 and `gio` on the host; missing tools are reported.
+Host-only icon files are not exposed; some applications may use a fallback icon.
 
 From a host terminal, after closing this Flatpak:
 
@@ -54,7 +57,8 @@ From a host terminal, after closing this Flatpak:
 flatpak override --user --talk-name=org.freedesktop.Flatpak org.juhlabs.JuhRadialMX
 ```
 
-Restart the Flatpak, then set a custom command such as:
+Restart the Flatpak and reopen **Pick an application**. You can also set a custom
+command such as:
 
 ```sh
 flatpak-spawn --host kcalc
@@ -73,7 +77,9 @@ and run this in a host terminal, then restart it:
 flatpak override --user --no-talk-name=org.freedesktop.Flatpak org.juhlabs.JuhRadialMX
 ```
 
-Saved host commands will then fail until removed or reassigned. See the official
+After restarting, the picker returns to its restricted state. Saved host commands
+will then fail until removed or reassigned; they never fall back to sandbox
+execution. See the official
 [Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html)
 for `flatpak-spawn --host` and `flatpak override`. The permissions below describe
 the default package, without this optional override.
