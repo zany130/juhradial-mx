@@ -90,3 +90,55 @@ def test_saved_picker_command_remains_explicit_host_launch():
     spec.loader.exec_module(commands)
     argv = ['flatpak-spawn', '--host', 'gio', 'launch', "/home/test/app's name.desktop"]
     assert commands.plan(shlex.join(argv)) == argv
+
+
+def load_commands():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('flatpak_commands', ROOT / 'packaging/flatpak-command.py')
+    commands = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(commands)
+    return commands
+
+
+@pytest.mark.parametrize('mode', ['--exec', '--shell'])
+def test_revoked_saved_action_notifies_without_launching(mode):
+    commands = load_commands()
+    with patch.object(commands.sys, 'argv', ['juhradial-run-command', mode, "flatpak-spawn --host gio launch '/host/app name.desktop'"]), \
+            patch.object(commands.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1)), \
+            patch.object(commands, 'notify_error') as notify, patch.object(commands.os, 'execvp') as execute:
+        assert commands.run() == 1
+    execute.assert_not_called()
+    message = notify.call_args.args[0]
+    assert 'disabled or unavailable' in message
+    assert 'weakens sandbox security' in message
+    assert 'Pick an application' in message
+
+
+def test_permitted_saved_action_still_launches():
+    commands = load_commands()
+    argv = ['flatpak-spawn', '--host', 'gio', 'launch', '/host/app name.desktop']
+    with patch.object(commands.sys, 'argv', ['juhradial-run-command', '--exec', shlex.join(argv)]), \
+            patch.object(commands.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)), \
+            patch.object(commands, 'notify_error') as notify, patch.object(commands.os, 'execvp') as execute:
+        assert commands.run() == 0
+    execute.assert_called_once_with(argv[0], argv)
+    notify.assert_not_called()
+
+
+def test_sandbox_action_does_not_probe_host_access():
+    commands = load_commands()
+    with patch.object(commands.subprocess, 'run') as run:
+        commands.require_host_access('playerctl play-pause')
+    run.assert_not_called()
+
+
+def test_error_notification_uses_desktop_bus():
+    commands = load_commands()
+    from gi.repository import Gio
+    bus = Mock()
+    with patch.object(Gio, 'bus_get_sync', return_value=bus):
+        commands.notify_error('Host access disabled <test>')
+    args = bus.call_sync.call_args.args
+    assert args[:4] == ('org.freedesktop.Notifications', '/org/freedesktop/Notifications',
+                        'org.freedesktop.Notifications', 'Notify')
+    assert args[4].unpack()[4] == 'Host access disabled &lt;test&gt;'

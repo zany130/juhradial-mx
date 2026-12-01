@@ -77,9 +77,10 @@ and run this in a host terminal, then restart it:
 flatpak override --user --no-talk-name=org.freedesktop.Flatpak org.juhlabs.JuhRadialMX
 ```
 
-After restarting, the picker returns to its restricted state. Saved host commands
-will then fail until removed or reassigned; they never fall back to sandbox
-execution. See the official
+After restarting, the picker returns to its restricted state. Saved picker actions
+will show a desktop notification explaining that host access is unavailable and
+pointing back to the picker’s permission instructions. They never fall back to
+sandbox execution. Reassign those actions if you intend to keep access disabled. See the official
 [Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html)
 for `flatpak-spawn --host` and `flatpak override`. The permissions below describe
 the default package, without this optional override.

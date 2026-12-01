@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""Restricted desktop actions. Never invokes a host-command service."""
+"""Sandbox actions, with explicit opt-in host commands and visible failures."""
+import html
 import os
 from pathlib import Path
 import shlex
@@ -40,20 +41,60 @@ def plan(command, shell=False):
     return ['sh', '-c', command] if shell else args
 
 
+
+def require_host_access(command):
+    """Saved picker actions must not disappear into a discarded stderr stream."""
+    args = shlex.split(command)
+    if not args or Path(args[0]).name != 'flatpak-spawn' or '--host' not in args[1:]:
+        return
+    try:
+        result = subprocess.run(['flatpak-spawn', '--host', 'true'],
+                                capture_output=True, timeout=3, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ValueError('Host application access could not be checked. Open the application picker for help.') from error
+    if result.returncode:
+        raise ValueError(
+            'This saved application action needs Flatpak host access, which is disabled or unavailable. '
+            'Open Settings → Pick an application → Host commands and security for instructions, '
+            'or choose another action. Enabling host access weakens sandbox security and is not recommended.')
+
+
+def notify_error(message):
+    """Use the shipped GI bindings, rather than depending on notify-send."""
+    print('Desktop action failed: ' + message, file=sys.stderr)
+    try:
+        from gi.repository import Gio, GLib
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        bus.call_sync(
+            'org.freedesktop.Notifications', '/org/freedesktop/Notifications',
+            'org.freedesktop.Notifications', 'Notify',
+            GLib.Variant('(susssasa{sv}i)', (
+                'JuhRadial MX', 0, 'org.juhlabs.JuhRadialMX',
+                'Application action could not run', html.escape(message), [],
+                {'desktop-entry': GLib.Variant('s', 'org.juhlabs.JuhRadialMX')}, -1)),
+            GLib.VariantType.new('(u)'), Gio.DBusCallFlags.NONE, 3000, None)
+    except Exception as error:
+        print('Could not display action notification: ' + str(error), file=sys.stderr)
+
+
 def main():
     if sys.argv[1:] == ['--emoji']:
         raise ValueError('The desktop emoji application is unavailable in this Flatpak. Use your desktop emoji shortcut.')
     if len(sys.argv) != 3 or sys.argv[1] not in ('--exec', '--shell'):
         raise ValueError('Expected --exec COMMAND or --shell COMMAND')
+    require_host_access(sys.argv[2])
     argv = plan(sys.argv[2], shell=sys.argv[1] == '--shell')
     os.execvp(argv[0], argv)
 
 
-if __name__ == '__main__':
+def run():
     try:
         main()
+        return 0
     except (OSError, ValueError) as error:
-        message = str(error)
-        print('Desktop action failed: ' + message, file=sys.stderr)
-        subprocess.run(['notify-send', 'JuhRadial MX', message], check=False, timeout=3)
-        sys.exit(1)
+        notify_error(str(error))
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(run())
