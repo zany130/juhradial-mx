@@ -26,12 +26,12 @@ Behaviour that depends on the host compositor is unchanged: KWin scripting, GNOM
 
 The manifest does not grant `flatpak-spawn` or `org.freedesktop.Flatpak`. Nothing runs on the host unless you add that permission yourself and restart the Flatpak.
 
-- The original Screenshot action still means the configured host tool, usually Spectacle. It is not replaced by the Screenshot portal. Without optional host execution it shows a notification and the saved command stays as it is. The separate portal actions (`portal_screenshot.py --output clipboard`, `save`, or `both`) run inside the sandbox and do not need host execution.
+- The original Screenshot action still means the configured host tool, usually Spectacle. It is not replaced by the Screenshot portal. Without optional host execution it shows a notification, with a button that opens this page, and the saved command stays as it is. The separate portal actions (`portal_screenshot.py --output clipboard`, `save`, or `both`) run inside the sandbox and do not need host execution.
 - "Files" opens the desktop file manager through `org.freedesktop.FileManager1.ShowFolders`. This grants no home or filesystem access. The service that answers may be a different file manager from the user's default. The older chooser remains available as the explicitly named `portal_choose_folder.py` helper.
 - Login startup uses the Background portal; only the portal's confirmed answer changes the switch. It is off by default in the Flatpak.
 - Volume actions send media keys through the bundled `ydotool`, lock uses the `org.freedesktop.ScreenSaver` D-Bus call, media controls use the bundled `playerctl`.
 - Custom commands run inside the sandbox unless they are a known host application or a saved host-launch command. Calculators, editors, emoji apps and screenshot tools show a notification when host execution is unavailable. Their saved configuration is kept.
-- The application picker lists host applications only after `flatpak-spawn --host true` succeeds. Restart the Flatpak after granting or revoking access. If access is later revoked, a saved host application remains in the configuration and the next attempt shows a notification.
+- The application picker lists host applications only after `flatpak-spawn --host true` succeeds. Restart the Flatpak after granting or revoking access. If access is later revoked, a saved host application remains in the configuration and the next attempt shows a notification, with a button that opens this page.
 - The supervisor (`juhradial-mx`) accepts `--background`, `--restart-daemon`, `--restart-overlay` and `--quit`, talks to its running instance over a private socket, and refuses to start when a native JuhRadial installation owns the D-Bus name. `status`, `doctor`, `dpi`, `host`, `keypad-page` and `reload` go to `settings-qt/bridge/ctl.py`.
 
 ## Sandbox permissions
@@ -51,9 +51,15 @@ Not requested: any `--filesystem`, `--socket=session-bus`, `--talk-name=org.free
 
 ## Optional host commands (not recommended)
 
-`org.freedesktop.Flatpak` lets this application run arbitrary commands as your user on the host and substantially weakens the sandbox. Leave it unset unless you specifically need host programs such as Spectacle, KCalc, a text editor, an emoji picker, or an application chosen in the picker. The three Screenshot portal actions and Files do not need it. Flatpak reads permissions when the application starts, so restart it after either command.
+Do not enable this. JuhRadial MX does not request `org.freedesktop.Flatpak`, and the safe choice is to leave it unset.
 
-Grant access:
+That name is not permission for one program. It lets this Flatpak call `flatpak-spawn --host` and run any command as your user: read and change your files, start other programs, and reach session services the sandbox is there to keep out. A command saved in the configuration, or a compromised build of this application, then runs with your normal user privileges. That substantially weakens the sandbox. Shortcuts, links, the Screenshot portal actions, and Files already work without it.
+
+The only host programs that need it are the original screenshot tool (usually Spectacle), a calculator, a text editor, an emoji picker, and an application chosen in the picker. Enabling host execution is optional. It is not recommended. Do it only after deciding that one of those programs is worth giving up the sandbox boundary.
+
+Flatpak reads permissions when the application starts. Restart it after either command. The commands are documented here so the application does not have to display them.
+
+Grant access only if you accept that loss of isolation:
 
 ```bash
 flatpak override --user \
@@ -69,7 +75,7 @@ flatpak override --user \
   org.juhlabs.JuhRadialMX
 ```
 
-After revocation, saved host applications and native tool actions remain in the configuration. Trying to run one shows a notification. It does not switch the action to a portal.
+After revocation, saved host applications and native tool actions remain in the configuration. Trying to run one shows a notification with a Host commands and security button that opens this section. It does not switch the action to a portal.
 
 KWin scripting, X11 and `--device=all` are powerful permissions. This is not a strong isolation boundary, only a packaging one.
 
