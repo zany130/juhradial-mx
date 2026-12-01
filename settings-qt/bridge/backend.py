@@ -161,6 +161,9 @@ BUTTON_ACTIONS = [
     ("volume_down", "Volume Down", "audio-volume-low-symbolic", "media"),
     ("mute", "Mute", "audio-volume-muted-symbolic", "media"),
     ("screenshot", "Screenshot", "camera-photo-symbolic", "system"),
+    ("screenshot_portal_clipboard", "Screenshot to Clipboard", "camera-photo-symbolic", "system"),
+    ("screenshot_portal_save", "Save Screenshot", "camera-photo-symbolic", "system"),
+    ("screenshot_portal_both", "Screenshot to Clipboard and Save", "camera-photo-symbolic", "system"),
     ("lock_screen", "Lock Screen", "system-lock-screen-symbolic", "system"),
     ("calculator", "Calculator", "accessories-calculator-symbolic", "system"),
     ("gaming_mode", "Gaming Mode On/Off", "gaming", "system"),
@@ -327,6 +330,12 @@ MACRO_TEMPLATES = [
 RADIAL_ACTIONS = [
     ("play_pause", "Play/Pause", "media-playback-start-symbolic", "exec", "playerctl play-pause", "green"),
     ("screenshot", "Screenshot", "camera-photo-symbolic", "exec", "spectacle", "blue"),
+    ("screenshot_portal_clipboard", "Screenshot to Clipboard", "camera-photo-symbolic", "exec",
+     "juhradial-portal-screenshot --output clipboard", "blue"),
+    ("screenshot_portal_save", "Save Screenshot", "camera-photo-symbolic", "exec",
+     "juhradial-portal-screenshot --output save", "blue"),
+    ("screenshot_portal_both", "Screenshot to Clipboard and Save", "camera-photo-symbolic", "exec",
+     "juhradial-portal-screenshot --output both", "blue"),
     ("lock", "Lock Screen", "system-lock-screen-symbolic", "exec", "loginctl lock-session", "red"),
     ("settings", "Settings", "emblem-system-symbolic", "settings", "", "mauve"),
     ("files", "Files", "folder-symbolic", "exec", "dolphin", "sapphire"),
@@ -4986,6 +4995,11 @@ class Backend(QObject):
     def isFlatpak(self):
         return bool(os.environ.get("FLATPAK_ID"))
 
+    @pyqtProperty(bool, notify=configChanged)
+    def hostApplicationAccess(self):
+        """True only after a live flatpak-spawn --host probe succeeds."""
+        return getattr(self, "_host_application_access", False)
+
     # ---- installed applications ("Pick application" for slices and links) ----
     @staticmethod
     def _command_for_exec(exec_line):
@@ -5000,8 +5014,16 @@ class Backend(QObject):
         hidden entries and without Terminal=true ones, which open no window
         when launched from a slice. Sorted by name."""
         if os.environ.get("FLATPAK_ID"):
-            self.toast.emit(_("Host application picking is unavailable in this restricted Flatpak. Use a shortcut or open a link instead."))
-            return []
+            from bridge.host_applications import host_access_allowed, list_host_applications
+            self._host_application_access = host_access_allowed()
+            self.configChanged.emit()
+            if not self._host_application_access:
+                return []
+            try:
+                return list_host_applications()
+            except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, json.JSONDecodeError) as error:
+                self.toast.emit(_("Host application discovery: {error}").format(error=error))
+                return []
         try:
             from gi.repository import Gio
         except Exception:
@@ -6230,6 +6252,19 @@ class Backend(QObject):
         on = bool(self.get("app.start_at_login", True))
         if not on:
             return {"ok": True, "text": ""}
+        if os.environ.get("JUHRADIAL_HOMEBREW"):
+            try:
+                enabled = subprocess.run(
+                    ["systemctl", "--user", "is-enabled", "juhradialmx-daemon.service"],
+                    capture_output=True, text=True, timeout=2, check=False)
+                daemon_enabled = enabled.returncode == 0 and enabled.stdout.strip() == "enabled"
+            except (OSError, subprocess.TimeoutExpired):
+                daemon_enabled = False
+            if not daemon_enabled:
+                return {"ok": False, "text": _(
+                    "Homebrew login startup needs its daemon service as well as the overlay entry. "
+                    "Run brew services start zany130/juhradial-dev/juhradial-mx, then use Repair "
+                    "to restore the overlay entry. Stop other installations first.")}
         if not AUTOSTART.exists():
             return {"ok": False, "text": _("The login entry is missing.")}
         exec_line = next((ln for ln in AUTOSTART.read_text(encoding="utf-8").splitlines()

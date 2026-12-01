@@ -63,10 +63,11 @@ finish-args:
   - --talk-name=org.freedesktop.FileManager1
   - --talk-name=org.freedesktop.ScreenSaver
   - --talk-name=org.mpris.MediaPlayer2.*
-  # No filesystem access, no flatpak-spawn and no org.freedesktop.Flatpak: file
-  # and screenshot actions go through the portals. KWin reads the script file
-  # the daemon writes from $XDG_RUNTIME_DIR/app/<id>, which Flatpak already
-  # shares with the host (the launcher sets TMPDIR there).
+  # No filesystem access, no flatpak-spawn and no org.freedesktop.Flatpak.
+  # Host application execution is an explicit user override, not a default.
+  # FileManager1 opens a folder; it is not a filesystem permission.
+  # KWin reads the script file the daemon writes from $XDG_RUNTIME_DIR/app/<id>,
+  # which Flatpak already shares with the host (the launcher sets TMPDIR there).
 
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
