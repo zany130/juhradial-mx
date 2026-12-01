@@ -113,8 +113,8 @@ shared startup entry can leave the setting enabled with nothing to start.
 With other JuhRadial installations stopped, open Homebrew Settings and enable
 **Start at Login**, or use **Repair** when it is already enabled. That writes
 the overlay entry and runs `brew services start zany130/juhradial-dev/juhradial-mx`,
-which registers `juhradialmx-daemon.service` for the next login and starts it
-now. Turning Start at Login off removes the overlay entry and disables that
+then `systemctl --user enable juhradialmx-daemon.service`. Homebrew does not
+enable a service that is already running, so the systemctl step is required. Turning Start at Login off removes the overlay entry and disables that
 service without stopping a daemon that is already running.
 
 Read-only checks:
